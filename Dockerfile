@@ -22,7 +22,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD bun -e "process.exit((await fetch('http://localhost:${PORT}/health')).ok ? 0 : 1)"
 
-# As PID 1, bun ignores SIGTERM and each stop or redeploy waits 10 s for SIGKILL. tini passes the signal on.
-ENTRYPOINT ["/sbin/tini", "--"]
-
 CMD ["bun", "src/server/index.ts"]
