@@ -20,7 +20,7 @@ const useSecondsLeft = (expiresAt: number): number => {
   return Math.max(0, Math.ceil((expiresAt - now) / SECOND_MS));
 };
 
-const TimedQrCode = ({ link, expiresAt }: Pairing) => {
+export const TimedQrCode = ({ link, expiresAt }: Pairing) => {
   const secondsLeft = useSecondsLeft(expiresAt);
   if (secondsLeft === 0) return <p className="text-sm">This QR code has expired.</p>;
   return (

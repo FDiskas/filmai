@@ -19,6 +19,7 @@ import { useProfile, useUpdateProfile } from "@/profile/profile";
 import { DeviceProfiles } from "@/profile/device-profiles";
 import { RecoverySection } from "@/profile/recovery-section";
 import { RestoreSection } from "@/profile/restore-section";
+import { StartOverSection } from "@/profile/start-over-section";
 import { SyncStatus } from "@/profile/sync-status";
 
 const MAX_NAME_LENGTH = 100;
@@ -123,5 +124,6 @@ export const SettingsPage = () => (
     <RecoverySection />
     <RestoreSection />
     <DeviceProfiles />
+    <StartOverSection />
   </div>
 );

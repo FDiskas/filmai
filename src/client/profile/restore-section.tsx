@@ -13,11 +13,8 @@ import {
   parseRecoveryPhrase,
   type RecoveryData,
 } from "@/lib/share-links";
+import { showError } from "@/lib/show-error";
 import { restoreProfile } from "./restore.ts";
-
-const showError = (error: unknown): void => {
-  toast.error(error instanceof Error ? error.message : String(error));
-};
 
 const restoreAndNotify = async (
   readData: () => RecoveryData | Promise<RecoveryData>,

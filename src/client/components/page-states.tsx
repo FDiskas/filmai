@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import { Skeleton } from "./ui/skeleton.tsx";
 
@@ -59,11 +60,13 @@ export const PageHeading = ({
 export const Panel = ({
   title,
   children,
+  className,
 }: {
   readonly title: string;
   readonly children: ReactNode;
+  readonly className?: string;
 }) => (
-  <section className="space-y-3 rounded-lg border bg-card p-4">
+  <section className={cn("space-y-3 rounded-lg border bg-card p-4", className)}>
     <h2 className="text-lg font-semibold">{title}</h2>
     {children}
   </section>
