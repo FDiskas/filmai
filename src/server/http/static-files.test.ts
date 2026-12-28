@@ -17,7 +17,7 @@ beforeAll(async () => {
     Bun.write(join(root, ".build-id"), "1"),
     Bun.write(join(root, "sw.js"), "sw"),
     Bun.write(join(root, "assets/main-abc.js"), "main"),
-    Bun.write(join(root, "assets/Db.worker.js"), "worker"),
+    Bun.write(join(root, "manifest.webmanifest"), "{}"),
     Bun.write(join(root, "assets/sqlite-abc.wasm"), "wasm"),
   ]);
   handle = createStaticFileHandler({
@@ -33,9 +33,11 @@ const get = (path: string) => handle(new Request(`${HOST}${path}`));
 describe("static files", () => {
   test.each([
     ["/assets/main-abc.js", "public, max-age=31536000, immutable"],
-    ["/assets/Db.worker.js", "no-cache"],
-    ["/sw.js", "no-cache"],
-    ["/", "no-cache"],
+    ["/manifest.webmanifest", "no-cache"],
+    ["/sw.js", "no-cache, no-store, must-revalidate"],
+    ["/", "no-cache, no-store, must-revalidate"],
+    ["/index.html", "no-cache, no-store, must-revalidate"],
+    ["/assets/missing.js", "no-cache, no-store, must-revalidate"],
   ])("%s has the cache policy %s", async (path, policy) => {
     expect((await get(path)).headers.get("cache-control")).toBe(policy);
   });
@@ -65,8 +67,10 @@ describe("static files", () => {
   });
 
   test("an unchanged file is not sent again", async () => {
-    const etag = (await get("/sw.js")).headers.get("etag") ?? "";
-    const request = new Request(`${HOST}/sw.js`, { headers: { "if-none-match": etag } });
+    const etag = (await get("/manifest.webmanifest")).headers.get("etag") ?? "";
+    const request = new Request(`${HOST}/manifest.webmanifest`, {
+      headers: { "if-none-match": etag },
+    });
     expect((await handle(request)).status).toBe(304);
   });
 });

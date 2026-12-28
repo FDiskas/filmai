@@ -12,6 +12,10 @@ export interface MaintenanceQueries {
   readonly listStaleDetails: () => number[];
   readonly listWithoutTrailer: () => number[];
   readonly listWithGaps: () => number[];
+  /**
+   * Films that were never loaded, and films that a region would lose without their Watchmode
+   * offers. All other films get new offers when a user opens them.
+   */
   readonly listForWatchmode: () => number[];
 }
 
@@ -38,8 +42,12 @@ export const createMaintenanceQueries = (
      AND (gaps_checked_at IS NULL OR gaps_checked_at <= $checkedBefore)`,
   );
   const listForWatchmode = createIdQuery(
-    `NOT EXISTS (SELECT 1 FROM watchmode_offers
-       WHERE film_id = films.id AND fetched_at > $checkedBefore)`,
+    `(watchmode_checked_at IS NULL
+       OR watchmode_checked_at <= $checkedBefore AND EXISTS (
+         SELECT 1 FROM watchmode_offers
+         WHERE film_id = films.id AND offers <> '[]' AND NOT EXISTS (
+           SELECT 1 FROM tmdb_offers
+           WHERE film_id = films.id AND region = watchmode_offers.region)))`,
   );
 
   return {

@@ -1,6 +1,7 @@
 import { MAX_FILMS_PER_REQUEST } from "@shared/contract.ts";
 import { type Film, isVisibleInRegion } from "@shared/film.ts";
 import { isTitleMatch, isWholeTitle } from "@shared/title-search.ts";
+import type { CatalogAdmission } from "../catalog/catalog-admission.ts";
 import type { FilmStore } from "../db/film-store.ts";
 import type { WatchmodeStore } from "../db/watchmode-store.ts";
 import type { Logger } from "../logger.ts";
@@ -24,6 +25,7 @@ export interface FilmService {
   readonly read: (id: number, region: string) => Film;
   readonly get: (id: number, region: string) => Promise<Film>;
   readonly getMany: (ids: readonly number[], region: string) => Promise<Film[]>;
+  /** Adds the found films to the catalog when they meet its limits. */
   readonly search: (query: string, region: string) => Promise<SearchResult>;
 }
 
@@ -34,6 +36,7 @@ export interface FilmServiceDependencies {
   readonly tmdb: TmdbClient;
   readonly loader: FilmLoader;
   readonly parts: PartLoader;
+  readonly admission: Pick<CatalogAdmission, "admit">;
   readonly logger: Logger;
   readonly now: Clock;
   readonly maxAgeYears: number;
@@ -61,7 +64,7 @@ const keepRelevant = (
 export const createFilmService = (
   dependencies: FilmServiceDependencies,
 ): FilmService => {
-  const { films, watchmodeStore, watchmode, tmdb, loader, parts, logger } =
+  const { films, watchmodeStore, watchmode, tmdb, loader, parts, admission, logger } =
     dependencies;
 
   const getViewOptions = (region: string) => ({
@@ -109,15 +112,13 @@ export const createFilmService = (
     ]);
   };
 
-  const getMany = async (
-    ids: readonly number[],
-    region: string,
-  ): Promise<Film[]> => {
+  /** Returns the ids of the films that are stored now. Leaves out films that fail. */
+  const ensureMany = async (ids: readonly number[]): Promise<number[]> => {
     const loaded = await Promise.all(
       [...new Set(ids)].map(async (id) => {
         try {
           await loader.ensure(id);
-          return [read(id, region)];
+          return [id];
         } catch (error) {
           logger.error(`Film ${id} was skipped`, error);
           return [];
@@ -141,7 +142,8 @@ export const createFilmService = (
       await loadUncheckedParts(id, region);
       return read(id, region);
     },
-    getMany,
+    getMany: async (ids, region) =>
+      (await ensureMany(ids)).map((id) => read(id, region)),
     search: async (query, region) => {
       const page = await tmdb.searchByTitle(query);
       const ids = keepRelevant(page.results, query)
@@ -150,7 +152,11 @@ export const createFilmService = (
         )
         .map(({ id }) => id)
         .slice(0, MAX_FILMS_PER_REQUEST);
-      const features = (await getMany(ids, region)).filter(isFeatureFilm);
+      const storedIds = await ensureMany(ids);
+      admission.admit(storedIds);
+      const features = storedIds
+        .map((id) => read(id, region))
+        .filter(isFeatureFilm);
       return {
         films: features.filter(isVisibleInRegion),
         unavailableFilms: features.filter((film) => !isVisibleInRegion(film)),

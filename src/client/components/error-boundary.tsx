@@ -1,6 +1,4 @@
 import { Component, type ReactNode } from "react";
-import { EmptyState } from "./page-states.tsx";
-import { Button } from "./ui/button.tsx";
 
 interface Props {
   readonly children: ReactNode;
@@ -17,15 +15,16 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error: error instanceof Error ? error : new Error(String(error)) };
   }
 
+  override componentDidCatch(error: Error): void {
+    window.startupGuard.reportCrash(error);
+  }
+
+  private readonly showCard = (container: HTMLDivElement | null): void => {
+    const { error } = this.state;
+    if (error) container?.replaceChildren(window.startupGuard.createCrashCard(error));
+  };
+
   override render(): ReactNode {
-    if (!this.state.error) return this.props.children;
-    return (
-      <EmptyState
-        title="This page stopped working"
-        action={<Button onClick={() => location.reload()}>Reload</Button>}
-      >
-        {this.state.error.message}
-      </EmptyState>
-    );
+    return this.state.error ? <div ref={this.showCard} className="px-4" /> : this.props.children;
   }
 }

@@ -33,22 +33,40 @@ test("an update keeps the catalog flag, the trailer and filled gaps", () => {
   });
 });
 
-test("Watchmode data is refreshed before 30 days and deleted after them", () => {
+const NETFLIX = {
+  name: "Netflix",
+  type: "subscription",
+  url: "https://netflix.example/1",
+} as const;
+
+test("Watchmode data is deleted after 30 days and not loaded again by schedule", () => {
   const { clock, films, watchmode, queries } = createStores();
   films.save(createLoadedFilm());
   films.addToCatalog(603);
   expect(queries.listForWatchmode()).toEqual([603]);
   watchmode.save(603, { US: [] });
-  expect(queries.listForWatchmode()).toEqual([]);
-
   clock.time += 27 * DAY_MS;
   watchmode.deleteExpired();
   expect(watchmode.hasPricedOffers(603, "US")).toBeTrue();
-  expect(queries.listForWatchmode()).toEqual([603]);
 
   clock.time += 3 * DAY_MS;
   watchmode.deleteExpired();
   expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
+  expect(queries.listForWatchmode()).toEqual([]);
+});
+
+test("Watchmode data is refreshed only when a region has no TMDB offers", () => {
+  const { clock, films, watchmode, queries } = createStores();
+  const offers = { LT: { link: "", offers: [] } };
+  films.save({ ...createLoadedFilm({ id: 1 }), offers });
+  films.save({ ...createLoadedFilm({ id: 2 }), offers });
+  for (const id of [1, 2]) films.addToCatalog(id);
+  watchmode.save(1, { LT: [NETFLIX], US: [] });
+  watchmode.save(2, { LT: [], US: [NETFLIX] });
+  expect(queries.listForWatchmode()).toEqual([]);
+
+  clock.time += 27 * DAY_MS;
+  expect(queries.listForWatchmode()).toEqual([2]);
 });
 
 test("TMDB data is deleted when it could not be updated for 6 months", () => {

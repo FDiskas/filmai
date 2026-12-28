@@ -23,6 +23,7 @@ const MOVIES: Record<string, TmdbMovie> = {
   3: createMovie(3, { runtime: 20 }),
   4: createMovie(4, { genres: [{ id: 99 }] }),
   5: createMovie(5, { "watch/providers": { results: {} } }),
+  7: createMovie(7, { release_date: "2010-07-15" }),
 };
 const toPage = (...ids: number[]) =>
   Response.json({ total_pages: 1, results: ids.map((id) => ({ id })) });
@@ -38,6 +39,7 @@ const createTestApp = (
         "tt0000002 8.1 90000",
         "tt0000003 9.0 90000",
         "tt0000005 6.9 90000",
+        "tt0000007 8.8 90000",
       ),
     "/discover/movie": (url) =>
       url.searchParams.has("primary_release_date.gte") ? toPage(1, 3, 4, 5) : toPage(2),
@@ -93,6 +95,68 @@ describe("import", () => {
     await scheduler.runDueJobs();
     const shortFilmRequests = requestedUrls.filter((url) => url.includes("/3/movie/3?"));
     expect(shortFilmRequests).toHaveLength(1);
+  });
+
+  test("the backfill adds films that the main import does not reach", async () => {
+    const { client, scheduler } = createTestApp({
+      "/discover/movie": (url) =>
+        url.searchParams.get("primary_release_date.lte") === "2010-12-31"
+          ? toPage(7)
+          : toPage(),
+    });
+    await scheduler.runDueJobs();
+    const { films } = await client.catalog.list({ region: "LT" });
+    expect(films.map(({ id }) => id)).toEqual([7]);
+  });
+
+  test("a retry of the backfill imports only the failed step", async () => {
+    let isFailing = true;
+    const { client, scheduler, requestedUrls } = createTestApp({
+      "/discover/movie": (url) => {
+        const isFailingStep =
+          url.searchParams.get("primary_release_date.lte") === "2010-12-31" &&
+          url.searchParams.get("with_genres") === "28";
+        return isFailing && isFailingStep
+          ? Response.json({ status_message: "Bad request." }, { status: 400 })
+          : toPage();
+      },
+    });
+    await scheduler.runDueJobs();
+    expect((await client.catalog.status()).lastImportError).toContain("Bad request.");
+
+    isFailing = false;
+    const firstRunCount = requestedUrls.length;
+    await scheduler.runDueJobs();
+    const retried = requestedUrls
+      .slice(firstRunCount)
+      .filter((url) => url.includes("/discover/movie"));
+    expect(retried).toHaveLength(1);
+    expect((await client.catalog.status()).lastImportError).toBeNull();
+  });
+});
+
+describe("admission of searched films", () => {
+  const noImportedFilms = { "/discover/movie": () => toPage() };
+  const search = { query: "matrix", region: "LT" };
+
+  test("search adds only films that meet the limits", async () => {
+    const { client, scheduler } = createTestApp(noImportedFilms);
+    await scheduler.runDueJobs();
+    expect((await client.catalog.list({ region: "LT" })).films).toEqual([]);
+
+    const result = await client.films.search(search);
+    expect(result.films.map(({ id, section }) => [id, section])).toEqual([[1, "main"]]);
+    expect((await client.catalog.status()).filmCount).toBe(1);
+  });
+
+  test("the next import adds films that were searched before the ratings were known", async () => {
+    const { client, scheduler } = createTestApp(noImportedFilms);
+    await client.films.search(search);
+    expect((await client.catalog.status()).filmCount).toBe(0);
+
+    await scheduler.runDueJobs();
+    const { films } = await client.catalog.list({ region: "LT" });
+    expect(films.map(({ id }) => id)).toEqual([1]);
   });
 });
 

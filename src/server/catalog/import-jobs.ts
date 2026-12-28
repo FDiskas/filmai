@@ -3,19 +3,23 @@ import type { CacheStore } from "../db/cache-store.ts";
 import type { Logger } from "../logger.ts";
 import type { RatingSource } from "../sources/imdb-ratings.ts";
 import { type Clock, DAY_MS } from "../time.ts";
+import type { CatalogAdmission } from "./catalog-admission.ts";
 import type { GenreImporter, SelectionRule } from "./genre-importer.ts";
 import type { ScheduledJob } from "./scheduler.ts";
 import {
   type CatalogLimits,
+  createBackfillRules,
   createMainRule,
   createOldRule,
 } from "./selection-rules.ts";
 
 const MAIN_IMPORT_INTERVAL_MS = 3 * DAY_MS;
 const OLD_IMPORT_INTERVAL_MS = 30 * DAY_MS;
+const BACKFILL_IMPORT_INTERVAL_MS = 30 * DAY_MS;
 
 export interface ImportJobDependencies {
   readonly importer: GenreImporter;
+  readonly admission: Pick<CatalogAdmission, "admitStored">;
   readonly ratings: RatingSource;
   readonly cache: CacheStore;
   readonly logger: Logger;
@@ -23,35 +27,66 @@ export interface ImportJobDependencies {
   readonly limits: CatalogLimits;
 }
 
+interface ImportStep {
+  /** Unique in its job. */
+  readonly key: string;
+  readonly genreId: number;
+  readonly rule: SelectionRule;
+}
+
 interface ImportJobOptions {
   readonly name: string;
   readonly intervalMs: number;
-  readonly createRule: (limits: CatalogLimits, now: number) => SelectionRule;
+  readonly createSteps: (limits: CatalogLimits, now: number) => ImportStep[];
 }
 
-const createImportJob = (
-  { name, intervalMs, createRule }: ImportJobOptions,
-  { importer, ratings, cache, logger, now, limits }: ImportJobDependencies,
-): ScheduledJob => {
-  const progressKey = `finished-genres:${name}`;
+const createGenreSteps = (rule: SelectionRule): ImportStep[] =>
+  IMPORTED_GENRE_IDS.map((genreId) => ({ key: `${genreId}`, genreId, rule }));
 
-  /** Finished genres are remembered, so that a retry does not import them a second time. */
-  const importGenres = async (signal: AbortSignal): Promise<unknown[]> => {
-    const finishedIds = new Set(cache.get<number[]>(progressKey) ?? []);
+const IMPORT_JOBS: readonly ImportJobOptions[] = [
+  {
+    name: "main-import",
+    intervalMs: MAIN_IMPORT_INTERVAL_MS,
+    createSteps: (limits, now) => createGenreSteps(createMainRule(limits, now)),
+  },
+  {
+    name: "old-import",
+    intervalMs: OLD_IMPORT_INTERVAL_MS,
+    createSteps: (limits, now) => createGenreSteps(createOldRule(limits, now)),
+  },
+  {
+    name: "backfill-import",
+    intervalMs: BACKFILL_IMPORT_INTERVAL_MS,
+    createSteps: (limits, now) =>
+      createBackfillRules(limits, now).flatMap(({ year, rule }) =>
+        createGenreSteps(rule).map((step) => ({ ...step, key: `${year}:${step.key}` })),
+      ),
+  },
+];
+
+const createImportJob = (
+  { name, intervalMs, createSteps }: ImportJobOptions,
+  dependencies: ImportJobDependencies,
+): ScheduledJob => {
+  const { importer, admission, ratings, cache, logger, now, limits } = dependencies;
+  const progressKey = `finished-steps:${name}`;
+
+  /** Finished steps are remembered, so that a retry does not import them a second time. */
+  const importSteps = async (signal: AbortSignal): Promise<unknown[]> => {
+    const finishedKeys = new Set(cache.get<string[]>(progressKey) ?? []);
     const errors: unknown[] = [];
-    const rule = createRule(limits, now());
-    for (const genreId of IMPORTED_GENRE_IDS) {
-      if (finishedIds.has(genreId)) continue;
+    for (const { key, genreId, rule } of createSteps(limits, now())) {
+      if (finishedKeys.has(key)) continue;
       try {
         await importer.importGenre(genreId, rule, signal);
       } catch (error) {
-        logger.error(`${name}: genre ${genreId} failed`, error);
+        logger.error(`${name}: step ${key} failed`, error);
         errors.push(error);
         continue;
       }
       if (signal.aborted) return errors;
-      finishedIds.add(genreId);
-      cache.set(progressKey, [...finishedIds]);
+      finishedKeys.add(key);
+      cache.set(progressKey, [...finishedKeys]);
     }
     return errors;
   };
@@ -61,7 +96,8 @@ const createImportJob = (
     intervalMs,
     run: async (signal) => {
       await ratings.refresh();
-      const [firstError] = await importGenres(signal);
+      admission.admitStored();
+      const [firstError] = await importSteps(signal);
       if (firstError !== undefined) throw firstError;
       if (!signal.aborted) cache.remove(progressKey);
     },
@@ -70,21 +106,5 @@ const createImportJob = (
 
 export const createImportJobs = (
   dependencies: ImportJobDependencies,
-): ScheduledJob[] => [
-  createImportJob(
-    {
-      name: "main-import",
-      intervalMs: MAIN_IMPORT_INTERVAL_MS,
-      createRule: createMainRule,
-    },
-    dependencies,
-  ),
-  createImportJob(
-    {
-      name: "old-import",
-      intervalMs: OLD_IMPORT_INTERVAL_MS,
-      createRule: createOldRule,
-    },
-    dependencies,
-  ),
-];
+): ScheduledJob[] =>
+  IMPORT_JOBS.map((options) => createImportJob(options, dependencies));

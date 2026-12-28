@@ -69,7 +69,9 @@ const respondWithPage = async (request: Request): Promise<Response> => {
       signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
     });
     if (response.ok) {
-      await cache.put(APP_SHELL_URL, response.clone());
+      const html = await response.clone().text();
+      // The page of a newer build needs files that this cache does not have.
+      if (html.includes(__BUILD_ID__)) await cache.put(APP_SHELL_URL, response.clone());
       return response;
     }
   } catch {

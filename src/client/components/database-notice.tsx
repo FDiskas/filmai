@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { evoluError } from "@/evolu/app";
 import { APP_NAME } from "@/lib/app-name";
 
-const getMessage = (error: EvoluError): string => {
+export const getDatabaseMessage = (error: EvoluError): string => {
   switch (error.type) {
     case "UnsupportedDbVersionError":
       return `Your data needs a newer version of ${APP_NAME}. Reload the page to update.`;
@@ -21,7 +21,7 @@ export const DatabaseNotice = () => {
   if (!error) return null;
   return (
     <p role="alert" className="bg-destructive px-4 py-2 text-center text-sm">
-      {getMessage(error)}
+      {getDatabaseMessage(error)}
     </p>
   );
 };

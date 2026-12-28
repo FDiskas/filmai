@@ -81,4 +81,9 @@ export const MIGRATIONS: readonly string[] = [
   );
   `,
   `DROP TABLE film_vectors;`,
+  `
+  ALTER TABLE films ADD COLUMN watchmode_checked_at INTEGER;
+  UPDATE films SET watchmode_checked_at =
+    (SELECT MAX(fetched_at) FROM watchmode_offers WHERE film_id = films.id);
+  `,
 ];

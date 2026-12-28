@@ -31,12 +31,17 @@ export const createWatchmodeStore = (
   const insert = database.query(
     "INSERT INTO watchmode_offers (region, film_id, offers, fetched_at) VALUES (?, ?, ?, ?)",
   );
+  // The offers expire, so the film itself must remember that they were loaded.
+  const markChecked = database.query(
+    "UPDATE films SET watchmode_checked_at = ? WHERE id = ?",
+  );
   const deleteExpired = database.query(
     "DELETE FROM watchmode_offers WHERE fetched_at <= ?",
   );
   const save = database.transaction(
     (filmId: number, offers: OffersByRegion<readonly WatchmodeOffer[]>) => {
       deleteFilm.run(filmId);
+      markChecked.run(now(), filmId);
       for (const [region, regionOffers] of Object.entries(offers)) {
         insert.run(region, filmId, JSON.stringify(regionOffers), now());
       }

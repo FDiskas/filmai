@@ -40,7 +40,7 @@ export type WatchLink = z.infer<typeof WatchLink>;
 
 /**
  * `main` and `old` films belong to the catalog and are split by the server's age limit.
- * `cached` films were only found by search, so they never appear in the catalog.
+ * `cached` films were found by search but do not meet the limits of the catalog.
  */
 export const FilmSection = z.enum(["main", "old", "cached"]);
 export type FilmSection = z.infer<typeof FilmSection>;

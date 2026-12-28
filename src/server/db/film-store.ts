@@ -32,6 +32,8 @@ export interface FilmStore {
   readonly get: (id: number) => StoredFilm | null;
   readonly getInRegion: (id: number, region: string) => RegionalFilm | null;
   readonly listCatalogInRegion: (region: string) => RegionalFilm[];
+  /** Films that only a search or a list loaded. */
+  readonly listOutsideCatalog: () => StoredFilm[];
   readonly countCatalog: () => number;
   /** Creates or updates the film. Never removes a film from the catalog. */
   readonly save: (film: LoadedFilm) => void;
@@ -88,6 +90,9 @@ export const createFilmStore = (database: Database, now: Clock): FilmStore => {
   >(`${REGIONAL_FILMS} WHERE films.id = $id`);
   const selectCatalog = database.query<RegionalFilmRow, { region: string }>(
     `${REGIONAL_FILMS} WHERE is_catalog = 1 ORDER BY release_date DESC, films.id`,
+  );
+  const selectOutsideCatalog = database.query<FilmRow, []>(
+    "SELECT * FROM films WHERE is_catalog = 0",
   );
   const countCatalog = database.query<{ count: number }, []>(
     "SELECT COUNT(*) AS count FROM films WHERE is_catalog = 1",
@@ -147,6 +152,7 @@ export const createFilmStore = (database: Database, now: Clock): FilmStore => {
     },
     listCatalogInRegion: (region) =>
       selectCatalog.all({ region }).map(toRegionalFilm),
+    listOutsideCatalog: () => selectOutsideCatalog.all().map(toStoredFilm),
     countCatalog: () => countCatalog.get()?.count ?? 0,
     save: (film) => {
       save(film);

@@ -1,18 +1,19 @@
-import type { Candidate, CandidateStore } from "../db/candidate-store.ts";
+import type { CandidateStore } from "../db/candidate-store.ts";
 import type { FilmStore } from "../db/film-store.ts";
-import type { RatingStore } from "../db/rating-store.ts";
-import { isFeatureFilm } from "../films/feature-film.ts";
 import type { LoadedFilm } from "../films/film-record.ts";
 import type { Logger } from "../logger.ts";
 import type { TmdbClient, TmdbParameters } from "../sources/tmdb-client.ts";
+import {
+  type QualityCheck,
+  type QualityLimits,
+  toCandidate,
+} from "./quality-check.ts";
 
 /** Enough to find the wanted films in every genre, but no endless search. */
 const MAX_PAGES = 50;
 
-export interface SelectionRule {
+export interface SelectionRule extends QualityLimits {
   readonly filters: TmdbParameters;
-  readonly minImdbRating: number;
-  readonly minImdbVotes: number;
   readonly filmCount: number;
   /** `include` counts films that are already in the catalog, `skip` looks for new ones. */
   readonly catalogFilms: "include" | "skip";
@@ -30,7 +31,7 @@ export interface GenreImporter {
 export interface GenreImporterDependencies {
   readonly tmdb: TmdbClient;
   readonly films: FilmStore;
-  readonly ratings: RatingStore;
+  readonly meetsLimits: QualityCheck;
   readonly candidates: CandidateStore;
   readonly logger: Logger;
 }
@@ -41,48 +42,29 @@ interface AcceptedFilm {
   readonly loaded: LoadedFilm | null;
 }
 
-const toCandidate = (film: LoadedFilm["details"]): Candidate => ({
-  filmId: film.id,
-  imdbNumber: film.imdbNumber,
-  isFeature: isFeatureFilm(film),
-});
-
 export const createGenreImporter = ({
   tmdb,
   films,
-  ratings,
+  meetsLimits,
   candidates,
   logger,
 }: GenreImporterDependencies): GenreImporter => {
-  const matchesRule = (
-    { imdbNumber, isFeature }: Candidate,
-    { minImdbRating, minImdbVotes }: SelectionRule,
-  ): boolean => {
-    const imdb = imdbNumber === null ? null : ratings.get(imdbNumber);
-    return (
-      isFeature &&
-      imdb !== null &&
-      imdb.rating >= minImdbRating &&
-      imdb.votes >= minImdbVotes
-    );
-  };
-
   const evaluate = async (
     id: number,
     rule: SelectionRule,
   ): Promise<AcceptedFilm | null> => {
     const stored = films.get(id);
     if (stored !== null) {
-      return matchesRule(toCandidate(stored), rule) ? { id, loaded: null } : null;
+      return meetsLimits(toCandidate(stored), rule) ? { id, loaded: null } : null;
     }
     const knownCandidate = candidates.get(id);
-    if (knownCandidate !== null && !matchesRule(knownCandidate, rule)) {
+    if (knownCandidate !== null && !meetsLimits(knownCandidate, rule)) {
       return null;
     }
     const loaded = await tmdb.getFilm(id);
     const candidate = toCandidate(loaded.details);
     candidates.save(candidate);
-    return matchesRule(candidate, rule) ? { id, loaded } : null;
+    return meetsLimits(candidate, rule) ? { id, loaded } : null;
   };
 
   const evaluatePage = async (

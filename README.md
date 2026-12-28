@@ -42,12 +42,34 @@ Short links are the exception. The server keeps their secrets unencrypted in mem
 
 `POST` stores a secret and returns a code. `GET /:code` reads it, and `DELETE /:code` deletes it.
 
+## How the catalog grows
+
+The server checks every hour which jobs are due. A job that never ran starts at once.
+
+| Job               | Interval | Films                                                                       |
+| ----------------- | -------- | --------------------------------------------------------------------------- |
+| `main-import`     | 3 days   | The 30 newest films of each genre                                           |
+| `old-import`      | 30 days  | 20 more classics of each genre                                              |
+| `backfill-import` | 30 days  | The 5 most popular films of each genre and release year in the main catalog |
+| `enrichment`      | 1 day    | No new films. Updates details, trailers, and watch links                    |
+
+A search also adds the films that it finds, if they meet the limits of the imports:
+
+- Main catalog: IMDb rating of `MAIN_CATALOG_MIN_IMDB_RATING` (7) and 5,000 votes.
+- Classics, older than `CATALOG_MAX_AGE_YEARS` (20): IMDb rating of 7.5 and 50,000 votes.
+
+Watchmode links load once for each film, for 2 credits. They must be deleted after 30 days, and load again when a user opens the film. Only films that a region would lose without these links are refreshed by schedule.
+
 ## Deployment with Dokploy
 
 1. Create a Compose service from this repository. It uses `docker-compose.yml`.
 2. Set `TMDB_API_KEY`, `WATCHMODE_API_KEY`, and `EVOLU_RELAY_URL` in the environment.
 3. Add a domain for `app` on port 3000.
 4. Add a second domain for `evolu-relay` on port 4000. `EVOLU_RELAY_URL` is its public address, for example `wss://relay.example.com`.
+
+A new deployment keeps all data: the named volumes stay, and user data stays in the browsers. Data is lost only if you delete the volumes, for example with `docker compose down -v`. A new site domain opens an empty profile, because browsers store data per domain.
+
+Each build has its own cache in the service worker. If the app does not start in 12 seconds, or a file of the app is missing, the page shows an error card with the build and the technical details (`src/client/startup`).
 
 Both domains need HTTPS. Browsers allow local storage of this kind and service workers only on secure sites.
 

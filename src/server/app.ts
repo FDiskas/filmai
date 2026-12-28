@@ -1,7 +1,9 @@
 import type { Database } from "bun:sqlite";
+import { createCatalogAdmission } from "./catalog/catalog-admission.ts";
 import { createEnrichmentJob } from "./catalog/enrichment-job.ts";
 import { createGenreImporter } from "./catalog/genre-importer.ts";
 import { createImportJobs } from "./catalog/import-jobs.ts";
+import { createQualityCheck } from "./catalog/quality-check.ts";
 import { createRegionService } from "./catalog/region-service.ts";
 import { createScheduler, type Scheduler } from "./catalog/scheduler.ts";
 import { type Config, getMissingApiKeys } from "./config.ts";
@@ -78,6 +80,13 @@ export const createApp = ({
     trailers,
     gaps: createWikiClient(transport),
   });
+  const meetsLimits = createQualityCheck(ratingStore);
+  const admission = createCatalogAdmission({
+    films,
+    meetsLimits,
+    limits: config,
+    now,
+  });
   const service = createFilmService({
     films,
     watchmodeStore,
@@ -85,6 +94,7 @@ export const createApp = ({
     tmdb,
     loader,
     parts,
+    admission,
     logger,
     now,
     maxAgeYears: config.maxAgeYears,
@@ -93,13 +103,14 @@ export const createApp = ({
   const importer = createGenreImporter({
     tmdb,
     films,
-    ratings: ratingStore,
+    meetsLimits,
     candidates: createCandidateStore(database, now),
     logger,
   });
   const scheduler = createScheduler({
     importJobs: createImportJobs({
       importer,
+      admission,
       ratings,
       cache,
       logger,

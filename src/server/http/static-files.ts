@@ -4,11 +4,9 @@ const INDEX_PATH = "/index.html";
 const RELAY_URL_PLACEHOLDER = "__EVOLU_RELAY_URL__";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const NO_CACHE = "no-cache";
-/** Evolu loads its workers by a fixed name, so a new build changes them in place. */
-const UNHASHED_ASSETS: ReadonlySet<string> = new Set([
-  "/assets/Shared.worker.js",
-  "/assets/Db.worker.js",
-]);
+/** For the files that decide which build a browser runs. */
+const NO_STORE = "no-cache, no-store, must-revalidate";
+const SERVICE_WORKER_PATH = "/sw.js";
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".wasm": "application/wasm",
   ".webmanifest": "application/manifest+json",
@@ -21,18 +19,19 @@ export interface StaticFilesOptions {
 
 export type StaticFileHandler = (request: Request) => Promise<Response>;
 
-const getCacheControl = (pathname: string): string =>
-  pathname.startsWith("/assets/") && !UNHASHED_ASSETS.has(pathname)
-    ? IMMUTABLE
-    : NO_CACHE;
+const getCacheControl = (pathname: string): string => {
+  if (pathname === SERVICE_WORKER_PATH) return NO_STORE;
+  return pathname.startsWith("/assets/") ? IMMUTABLE : NO_CACHE;
+};
 
 /** Only paths without a dot in the last segment can be routes of the client app. */
 const isPagePath = (pathname: string): boolean =>
   pathname === INDEX_PATH ||
   !pathname.slice(pathname.lastIndexOf("/")).includes(".");
 
+/** A proxy must not keep it, because the next deploy can add the file. */
 const notFound = (message = "Not found"): Response =>
-  new Response(message, { status: 404 });
+  new Response(message, { status: 404, headers: { "cache-control": NO_STORE } });
 
 const decodePath = (request: Request): string | null => {
   try {
@@ -64,7 +63,7 @@ export const createStaticFileHandler = ({
     return new Response(html, {
       headers: {
         "content-type": "text/html; charset=utf-8",
-        "cache-control": NO_CACHE,
+        "cache-control": NO_STORE,
       },
     });
   };

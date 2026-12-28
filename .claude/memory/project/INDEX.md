@@ -2,4 +2,5 @@
 - [evolu-pitfalls](evolu-pitfalls.md) — Evolu limits and how the app handles them. tags: evolu, bun, worker, relay, windows, readonly, revoke
 - [tmdb-terms](tmdb-terms.md) — why there is no ML, why images use a proxy, the name of the app. tags: tmdb, embeddings, recommendations, images, cache, brand
 - [device-pairing](device-pairing.md) — short server codes in recovery QR codes and family invites, and why. tags: qr, pairing, invite, recovery, safe browsing, privacy
+- [catalog-growth](catalog-growth.md) — why search and a backfill add films, and why Watchmode links load only once. tags: import, backfill, search, watchmode, credits
 - [user-data-safety](user-data-safety.md) — what can lose user data, and rules for schema changes. tags: schema, migration, append-only, eviction, domain, backup

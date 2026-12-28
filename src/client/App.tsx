@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { DatabaseNotice } from "@/components/database-notice";
 import { EmptyState, FilmGridSkeleton } from "@/components/page-states";
+import { StartupFinished } from "@/components/startup-finished";
 import { evoluApp, EvoluAppProvider } from "@/evolu/app";
 import { APP_NAME } from "@/lib/app-name";
 import { FamilyProvider } from "@/family/family-context";
@@ -21,6 +22,13 @@ import { NoProfile } from "@/profile/no-profile";
 
 /** The default button of a message is too small for a finger. */
 const TOAST_OPTIONS = { actionButtonStyle: { height: 44, minWidth: 64, justifyContent: "center" } };
+
+const NoProfilePage = () => (
+  <>
+    <NoProfile />
+    <StartupFinished />
+  </>
+);
 
 const Pages = () => (
   <Switch>
@@ -52,13 +60,14 @@ export const App = () => (
     <DatabaseNotice />
     <ErrorBoundary>
       <Suspense fallback={<FilmGridSkeleton />}>
-        <EvoluAppProvider value={evoluApp} withoutAppOwner={<NoProfile />}>
+        <EvoluAppProvider value={evoluApp} withoutAppOwner={<NoProfilePage />}>
           <FamilyProvider>
             <AppShell>
               <ErrorBoundary>
                 <Suspense fallback={<FilmGridSkeleton />}>
                   <PersonalMarksProvider>
                     <Pages />
+                    <StartupFinished />
                   </PersonalMarksProvider>
                 </Suspense>
               </ErrorBoundary>
