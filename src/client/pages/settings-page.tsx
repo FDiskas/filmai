@@ -17,6 +17,7 @@ import { getRegionName } from "@/lib/region-name";
 import { orpc } from "@/lib/rpc";
 import { useProfile, useUpdateProfile } from "@/profile/profile";
 import { DeviceProfiles } from "@/profile/device-profiles";
+import { LinkedProfileDialog } from "@/profile/linked-profile-dialog";
 import { RecoverySection } from "@/profile/recovery-section";
 import { RestoreSection } from "@/profile/restore-section";
 import { StartOverSection } from "@/profile/start-over-section";
@@ -125,5 +126,6 @@ export const SettingsPage = () => (
     <RestoreSection />
     <DeviceProfiles />
     <StartOverSection />
+    <LinkedProfileDialog />
   </div>
 );
