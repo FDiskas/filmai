@@ -1,0 +1,46 @@
+import { z } from "zod";
+import type {
+  OffersByRegion,
+  OfferType,
+  WatchmodeOffer,
+} from "../films/film-record.ts";
+
+export const WatchmodeSources = z.array(
+  z.object({
+    name: z.string(),
+    type: z.string(),
+    region: z.string().nullish(),
+    web_url: z.string().nullish(),
+  }),
+);
+export type WatchmodeSources = z.infer<typeof WatchmodeSources>;
+
+/** `tve` is missing, because it needs a cable subscription. */
+const OFFER_TYPES: Readonly<Record<string, OfferType>> = {
+  sub: "subscription",
+  free: "free",
+  rent: "rent",
+  buy: "buy",
+};
+
+/** The free plan sends a text instead of some links. */
+const isWebUrl = (url: string): boolean => {
+  const protocol = URL.parse(url)?.protocol;
+  return protocol === "https:" || protocol === "http:";
+};
+
+/** Every requested region gets an entry, so that "no offers" is also remembered. */
+export const mapWatchmodeSources = (
+  sources: WatchmodeSources,
+  regions: readonly string[],
+): OffersByRegion<WatchmodeOffer[]> => {
+  const offers: Record<string, WatchmodeOffer[]> = Object.fromEntries(
+    regions.map((region) => [region, []]),
+  );
+  for (const { name, type, region, web_url: url } of sources) {
+    const offerType = OFFER_TYPES[type];
+    if (!offerType || !region || !url || !isWebUrl(url)) continue;
+    offers[region]?.push({ name, type: offerType, url });
+  }
+  return offers;
+};

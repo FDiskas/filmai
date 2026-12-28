@@ -1,0 +1,173 @@
+import { describe, expect, test } from "bun:test";
+import { createRouterClient } from "@orpc/server";
+import { decodeVector } from "@shared/vector.ts";
+import { createApp } from "./app.ts";
+import { parseConfig } from "./config.ts";
+import { openMemoryDatabase } from "./db/database.ts";
+import { silentLogger } from "./logger.ts";
+import { createErrorInterceptor } from "./rpc/errors.ts";
+import type { TmdbMovie } from "./sources/tmdb-schemas.ts";
+import {
+  createFakeTransport,
+  createRatingsResponse,
+  createTmdbMovie,
+  fakeEmbedder,
+  type FakeRoute,
+  TEST_NOW,
+} from "./testing/fakes.ts";
+
+const createMovie = (id: number, changes: Partial<TmdbMovie> = {}): TmdbMovie =>
+  createTmdbMovie({ id, imdb_id: `tt000000${id}`, ...changes });
+
+const MOVIES: Record<string, TmdbMovie> = {
+  1: createMovie(1, { release_date: "2025-05-01" }),
+  2: createMovie(2, { release_date: "1995-05-01" }),
+  3: createMovie(3, { runtime: 20 }),
+  4: createMovie(4, { genres: [{ id: 99 }] }),
+  5: createMovie(5, { "watch/providers": { results: {} } }),
+};
+const toPage = (...ids: number[]) =>
+  Response.json({ total_pages: 1, results: ids.map((id) => ({ id })) });
+
+const createTestApp = (
+  routes: Record<string, FakeRoute> = {},
+  environment: Record<string, string> = { TMDB_API_KEY: "tmdb-secret" },
+) => {
+  const { transport, requestedUrls } = createFakeTransport({
+    "title.ratings": () =>
+      createRatingsResponse(
+        "tt0000001 7.4 9000",
+        "tt0000002 8.1 90000",
+        "tt0000003 9.0 90000",
+        "tt0000005 6.9 90000",
+      ),
+    "/discover/movie": (url) =>
+      url.searchParams.has("primary_release_date.gte") ? toPage(1, 3, 4, 5) : toPage(2),
+    "/search/movie": () => toPage(1, 3, 4, 5, 6),
+    "/3/movie/": (url) => {
+      const movie = MOVIES[url.pathname.split("/").at(-1) ?? ""];
+      return movie === undefined
+        ? Response.json({ status_message: "Not found at TMDB." }, { status: 404 })
+        : Response.json(movie);
+    },
+    kinocheck: () => Response.json({ trailer: { youtube_video_id: "abc" } }),
+    ...routes,
+  });
+  const { router, scheduler } = createApp({
+    config: parseConfig(environment),
+    database: openMemoryDatabase(),
+    embedder: fakeEmbedder,
+    transport,
+    logger: silentLogger,
+    now: () => TEST_NOW,
+  });
+  const client = createRouterClient(router, {
+    interceptors: [createErrorInterceptor(silentLogger)],
+  });
+  return { client, scheduler, requestedUrls };
+};
+
+describe("import", () => {
+  test("adds matching films with rating, trailer, section and vector", async () => {
+    const { client, scheduler } = createTestApp();
+    await scheduler.runDueJobs();
+    const { films } = await client.catalog.list({ region: "LT" });
+    expect(films.map(({ id, section }) => [id, section])).toEqual([
+      [1, "main"],
+      [2, "old"],
+    ]);
+    expect(films[0]).toMatchObject({ imdbRating: 7.4, trailerYoutubeId: "abc" });
+
+    const { vectors } = await client.catalog.vectors();
+    expect(decodeVector(vectors["1"] ?? "")[1]).toBeCloseTo(0.8, 2);
+    expect(await client.catalog.status()).toMatchObject({
+      filmCount: 2,
+      lastImportError: null,
+      missingApiKeys: ["WATCHMODE_API_KEY"],
+    });
+  });
+
+  test("hides films without an offer in the region", async () => {
+    const { client, scheduler } = createTestApp();
+    await scheduler.runDueJobs();
+    expect((await client.catalog.list({ region: "JP" })).films).toEqual([]);
+  });
+
+  test("rejected films cost no second TMDB request", async () => {
+    const { scheduler, requestedUrls } = createTestApp();
+    await scheduler.runDueJobs();
+    const shortFilmRequests = requestedUrls.filter((url) => url.includes("/3/movie/3?"));
+    expect(shortFilmRequests).toHaveLength(1);
+  });
+});
+
+describe("films", () => {
+  test("search drops short films, documentaries and failed films, and counts unavailable ones", async () => {
+    const { client } = createTestApp();
+    const result = await client.films.search({ query: "matrix", region: "LT" });
+    expect(result.films.map(({ id, section }) => [id, section])).toEqual([[1, "cached"]]);
+    expect(result.unavailableCount).toBe(1);
+    expect((await client.catalog.status()).filmCount).toBe(0);
+  });
+
+  test("getMany leaves out films that fail", async () => {
+    const { client } = createTestApp();
+    const films = await client.films.getMany({ ids: [1, 6, 2], region: "LT" });
+    expect(films.map(({ id }) => id)).toEqual([1, 2]);
+  });
+
+  test("a missing API key gives a clear error", async () => {
+    const { client } = createTestApp({}, {});
+    await expect(client.films.get({ id: 1, region: "LT" })).rejects.toThrow(
+      "TMDB_API_KEY is not set on the server",
+    );
+  });
+});
+
+describe("refreshPart", () => {
+  const request = { id: 1, region: "LT" } as const;
+
+  test("gives the raw error of the source without the API key", async () => {
+    const message = "Quota exceeded for https://kinocheck.example/?api_key=abc";
+    const { client } = createTestApp({
+      kinocheck: () => Response.json({ message }, { status: 403 }),
+    });
+    await expect(client.films.refreshPart({ ...request, part: "trailer" })).rejects.toThrow(
+      new Error("Quota exceeded for https://kinocheck.example/?api_key=[redacted]"),
+    );
+  });
+
+  test("no data is an error too", async () => {
+    const { client } = createTestApp();
+    await expect(
+      client.films.refreshPart({ id: 5, region: "LT", part: "watchLinks" }),
+    ).rejects.toThrow("No service offers film 5 in LT");
+  });
+
+  test("the same part cannot be refreshed again at once", async () => {
+    const { client } = createTestApp();
+    const film = await client.films.refreshPart({ ...request, part: "trailer" });
+    expect(film.trailerYoutubeId).toBe("abc");
+    await expect(client.films.refreshPart({ ...request, part: "trailer" })).rejects.toThrow(
+      "Try again in 30 s",
+    );
+    expect(await client.films.refreshPart({ ...request, part: "cast" })).toBeDefined();
+  });
+
+  test("Watchmode links are used in a region of the plan", async () => {
+    const { client } = createTestApp(
+      {
+        "/regions/": () => Response.json([{ country: "LT", plan_enabled: true }]),
+        "/sources/": () =>
+          Response.json([
+            { name: "Netflix", type: "sub", region: "LT", web_url: "https://netflix.example/1" },
+          ]),
+      },
+      { TMDB_API_KEY: "tmdb-secret", WATCHMODE_API_KEY: "watchmode-secret" },
+    );
+    const film = await client.films.refreshPart({ ...request, part: "watchLinks" });
+    expect(film.watchLinks).toMatchObject([
+      { serviceId: "netflix", source: "watchmode", url: "https://netflix.example/1" },
+    ]);
+  });
+});

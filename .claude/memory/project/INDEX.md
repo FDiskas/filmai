@@ -1,0 +1,2 @@
+- [spec-conflict-decisions](spec-conflict-decisions.md) — how conflicts in the spec were settled. tags: comments, watchmode, tmdb, region, adr
+- [evolu-pitfalls](evolu-pitfalls.md) — Evolu limits and how the app handles them. tags: evolu, bun, worker, relay, windows, readonly, revoke

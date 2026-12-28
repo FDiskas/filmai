@@ -1,0 +1,59 @@
+import { describe, expect, test } from "bun:test";
+import { createIdFromString, testAppOwner } from "@evolu/common";
+import { FamilyInviteId } from "@/evolu/schema";
+import {
+  createInviteLink,
+  createRecoveryFile,
+  createRecoveryLink,
+  parseInviteLink,
+  parseRecoveryFile,
+  parseRecoveryLink,
+  parseRecoveryPhrase,
+} from "./share-links.ts";
+
+Object.assign(globalThis, { location: { origin: "https://films.example" } });
+
+const { mnemonic } = testAppOwner;
+const recovery = { profileMnemonic: mnemonic, familyMnemonic: mnemonic };
+const getHash = (link: string): string => new URL(link).hash;
+
+test("an invite survives the link", () => {
+  const invite = {
+    mnemonic,
+    inviteId: FamilyInviteId.orThrow(createIdFromString("invite")),
+  };
+  expect(parseInviteLink(getHash(createInviteLink(invite)))).toEqual(invite);
+});
+
+test("the secret stays in the URL fragment", () => {
+  const { pathname, search } = new URL(createRecoveryLink(recovery));
+  expect(pathname + search).toBe("/settings");
+});
+
+test("recovery data survives the link", () => {
+  expect(parseRecoveryLink(getHash(createRecoveryLink(recovery)))).toMatchObject(recovery);
+});
+
+test("recovery data survives the file", async () => {
+  const text = await createRecoveryFile(recovery).text();
+  expect(parseRecoveryFile(text)).toMatchObject(recovery);
+});
+
+describe("damaged data", () => {
+  test.each(["", "#join=", "#join=%%%", "#join=e30="])("invite link %p", (hash) => {
+    expect(parseInviteLink(hash)).toBeNull();
+  });
+
+  test.each(["", "{}", "not json"])("recovery file %p", (text) => {
+    expect(() => parseRecoveryFile(text)).toThrow("not a valid Filmai recovery file");
+  });
+
+  test("recovery phrase", () => {
+    expect(() => parseRecoveryPhrase("one two three")).toThrow("not a valid recovery phrase");
+  });
+});
+
+test("a typed phrase may have extra spaces and capitals", () => {
+  const typed = `  ${mnemonic.toUpperCase().replaceAll(" ", "  ")} `;
+  expect(parseRecoveryPhrase(typed).profileMnemonic).toBe(mnemonic);
+});

@@ -1,0 +1,68 @@
+import { describe, expect, test } from "bun:test";
+import type { TmdbOffer } from "./film-record.ts";
+import { getWatchService } from "./service-names.ts";
+import { mergeWatchLinks } from "./watch-links.ts";
+
+const LINK = "https://www.themoviedb.org/movie/603/watch?locale=US";
+const createTmdbOffers = (...offers: Omit<TmdbOffer, "logoPath">[]) => ({
+  link: LINK,
+  offers: offers.map((offer) => ({ ...offer, logoPath: "/logo.jpg" })),
+});
+
+describe("getWatchService", () => {
+  test.each([
+    ["Disney Plus", "Disney+"],
+    ["Paramount Plus", "Paramount+"],
+    ["Amazon Prime Video", "Amazon Prime"],
+    ["Netflix Standard with Ads", "Netflix"],
+    ["Max", "HBO Max"],
+  ])("%s and %s are the same service", (tmdbName, watchmodeName) => {
+    expect(getWatchService(tmdbName, "subscription").id).toBe(
+      getWatchService(watchmodeName, "subscription").id,
+    );
+  });
+
+  test("the Apple shop is not the Apple subscription", () => {
+    expect(getWatchService("Apple TV", "buy").id).toBe("appletvstore");
+    expect(getWatchService("Apple TV", "subscription").id).toBe("appletvplus");
+  });
+});
+
+describe("mergeWatchLinks", () => {
+  test("Watchmode replaces the TMDB links of the same service and keeps the others", () => {
+    const links = mergeWatchLinks({
+      tmdbOffers: createTmdbOffers(
+        { name: "Disney Plus", type: "subscription" },
+        { name: "Hulu", type: "subscription" },
+      ),
+      watchmodeOffers: [
+        { name: "Disney+", type: "subscription", url: "https://disney.example/1" },
+      ],
+    });
+    expect(links.map(({ serviceId, source, url }) => [serviceId, source, url])).toEqual([
+      ["disneyplus", "watchmode", "https://disney.example/1"],
+      ["hulu", "tmdb", LINK],
+    ]);
+    expect(links[0]?.logoUrl).toBe("https://image.tmdb.org/t/p/w92/logo.jpg");
+  });
+
+  test("video qualities and price tiers of one service give one link per type", () => {
+    const links = mergeWatchLinks({
+      tmdbOffers: null,
+      watchmodeOffers: [
+        { name: "Amazon", type: "rent", url: "https://amazon.example/hd" },
+        { name: "Amazon", type: "rent", url: "https://amazon.example/sd" },
+        { name: "Amazon", type: "buy", url: "https://amazon.example/hd" },
+      ],
+    });
+    expect(links.map(({ type, url }) => [type, url])).toEqual([
+      ["rent", "https://amazon.example/hd"],
+      ["buy", "https://amazon.example/hd"],
+    ]);
+  });
+
+  test("an empty Watchmode answer keeps the TMDB links", () => {
+    const tmdbOffers = createTmdbOffers({ name: "Hulu", type: "subscription" });
+    expect(mergeWatchLinks({ tmdbOffers, watchmodeOffers: [] })).toHaveLength(1);
+  });
+});

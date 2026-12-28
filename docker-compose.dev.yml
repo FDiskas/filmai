@@ -1,0 +1,13 @@
+# Used by `bun dev`. The relay has no Windows build, so it always runs in Docker.
+name: filmai-dev
+
+services:
+  evolu-relay:
+    image: docker.io/evoluhq/relay:4
+    ports:
+      - "4000:4000"
+    volumes:
+      - evolu-relay-data:/app/data
+
+volumes:
+  evolu-relay-data:
