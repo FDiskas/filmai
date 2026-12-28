@@ -1,1 +1,1 @@
-- [project/](project/INDEX.md) — product decisions and platform pitfalls. tags: evolu, bun, watchmode, comments, region, relay, family, pairing, qr
+- [project/](project/INDEX.md) — product decisions and platform pitfalls. tags: evolu, bun, watchmode, comments, region, relay, family, pairing, qr, schema, migration, data loss
