@@ -1,10 +1,8 @@
 import { Mnemonic } from "@evolu/common";
+import { RecoveryPayload } from "@shared/pairing";
 import { z } from "zod";
 import { FamilyInviteId } from "@/evolu/schema";
 import { APP_NAME } from "./app-name.ts";
-
-/** Existing files and links contain this value, so it does not follow the app name. */
-const RECOVERY_FILE_TYPE = "filmai-recovery";
 
 const mnemonicSchema = z.string().transform((value, context) => {
   const mnemonic = Mnemonic.fromUnknown(
@@ -26,9 +24,7 @@ const Invite = z.object({
 });
 export type Invite = z.infer<typeof Invite>;
 
-const RecoveryData = z.object({
-  type: z.literal(RECOVERY_FILE_TYPE),
-  version: z.literal(1),
+const RecoveryData = RecoveryPayload.extend({
   profileMnemonic: mnemonicSchema,
   familyMnemonic: mnemonicSchema.nullable(),
 });
@@ -70,14 +66,12 @@ export const parseInviteLink = (hash: string): Invite | null =>
 export const parsePastedInvite = (text: string): Invite | null =>
   parseInviteLink(/#join=[^\s"'<>]+/.exec(text)?.[0] ?? "");
 
-export const createRecoveryLink = (data: RecoveryData): string =>
-  createLink("/settings", "restore", toRecoveryPayload(data));
-
+/** The app no longer creates these links, but people can still have a saved QR code. */
 export const parseRecoveryLink = (hash: string): RecoveryData | null =>
   parseLink(hash, "restore", RecoveryData);
 
-const toRecoveryPayload = (data: RecoveryData) => ({
-  type: RECOVERY_FILE_TYPE,
+export const toRecoveryPayload = (data: RecoveryData): RecoveryPayload => ({
+  type: "filmai-recovery",
   version: 1,
   ...data,
 });

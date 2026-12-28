@@ -1,3 +1,4 @@
 - [spec-conflict-decisions](spec-conflict-decisions.md) — how conflicts in the spec were settled. tags: comments, watchmode, tmdb, region, adr
 - [evolu-pitfalls](evolu-pitfalls.md) — Evolu limits and how the app handles them. tags: evolu, bun, worker, relay, windows, readonly, revoke
 - [tmdb-terms](tmdb-terms.md) — why there is no ML, why images use a proxy, the name of the app. tags: tmdb, embeddings, recommendations, images, cache, brand
+- [device-pairing](device-pairing.md) — one-time server code in the recovery QR code, and why. tags: qr, pairing, recovery, safe browsing, privacy

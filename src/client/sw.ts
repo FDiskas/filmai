@@ -79,7 +79,10 @@ const respondWithPage = async (request: Request): Promise<Response> => {
 };
 
 const isServerOnlyPath = (pathname: string): boolean =>
-  pathname.startsWith("/rpc") || pathname === "/health" || pathname === "/sw.js";
+  pathname.startsWith("/rpc") ||
+  pathname.startsWith("/api/") ||
+  pathname === "/health" ||
+  pathname === "/sw.js";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

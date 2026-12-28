@@ -4,12 +4,12 @@ import { FamilyInviteId } from "@/evolu/schema";
 import {
   createInviteLink,
   createRecoveryFile,
-  createRecoveryLink,
   parseInviteLink,
   parsePastedInvite,
   parseRecoveryFile,
   parseRecoveryLink,
   parseRecoveryPhrase,
+  toRecoveryPayload,
 } from "./share-links.ts";
 
 Object.assign(globalThis, { location: { origin: "https://films.example" } });
@@ -40,12 +40,13 @@ test("an invite survives the link", () => {
 });
 
 test("the secret stays in the URL fragment", () => {
-  const { pathname, search } = new URL(createRecoveryLink(recovery));
-  expect(pathname + search).toBe("/settings");
+  const { pathname, search } = new URL(createInviteLink(invite));
+  expect(pathname + search).toBe("/family");
 });
 
-test("recovery data survives the link", () => {
-  expect(parseRecoveryLink(getHash(createRecoveryLink(recovery)))).toMatchObject(recovery);
+test("a saved recovery link still works", () => {
+  const encoded = encodeURIComponent(btoa(JSON.stringify(toRecoveryPayload(recovery))));
+  expect(parseRecoveryLink(`#restore=${encoded}`)).toMatchObject(recovery);
 });
 
 test("recovery data survives the file", async () => {

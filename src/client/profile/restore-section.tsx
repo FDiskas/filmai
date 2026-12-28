@@ -1,10 +1,11 @@
-import { type ChangeEvent, type SubmitEvent, useId, useState } from "react";
+import { type ChangeEvent, type SubmitEvent, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { FileField } from "@/components/file-field";
 import { Panel } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { loadPairing, takePairingCode } from "@/lib/pairing";
 import {
   clearLinkSecret,
   parseRecoveryFile,
@@ -14,6 +15,10 @@ import {
 } from "@/lib/share-links";
 import { restoreProfile } from "./restore.ts";
 
+const showError = (error: unknown): void => {
+  toast.error(error instanceof Error ? error.message : String(error));
+};
+
 const restoreAndNotify = async (
   readData: () => RecoveryData | Promise<RecoveryData>,
 ): Promise<void> => {
@@ -21,7 +26,7 @@ const restoreAndNotify = async (
     await restoreProfile(await readData());
     toast.success("The profile is open on this device.");
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : String(error));
+    showError(error);
   }
 };
 
@@ -54,6 +59,12 @@ export const RestoreSection = () => {
   const phraseId = useId();
   const fileId = useId();
   const [scanned, setScanned] = useState(() => parseRecoveryLink(location.hash));
+
+  // Has no cleanup: Strict Mode runs it twice, and only the first run gets the one-time code.
+  useEffect(() => {
+    const code = takePairingCode();
+    if (code !== null) void loadPairing(code).then(setScanned, showError);
+  }, []);
 
   const restorePhrase = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();

@@ -31,7 +31,9 @@ The first start imports the catalog. Films appear step by step. All server data 
 | `src/client` | The React app. `evolu` holds the schema of the personal and family data |
 | `scripts`    | Client build and development script                                     |
 
-Marks, profiles, and family data live in the browser in Evolu, and reach other devices end-to-end encrypted through the relay. Recommendations are ranked in the browser, by the genres, lead actors, and decade of the liked films. The server stores no personal data. It receives only film ids, search text, and the watch region in requests.
+Marks, profiles, and family data live in the browser in Evolu, and reach other devices end-to-end encrypted through the relay. Recommendations are ranked in the browser, by the genres, lead actors, and decade of the liked films. The server stores no personal data on disk. It receives film ids, search text, and the watch region in requests.
+
+A QR code for a new device is the exception. `POST /api/pairing` receives the recovery phrases and returns a 6-character code. `GET /api/pairing/:code` returns them one time. The server keeps them unencrypted in memory for at most 2 minutes, so run only one instance of `app`.
 
 ## Deployment with Dokploy
 

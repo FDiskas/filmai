@@ -59,9 +59,14 @@ export const TermsPage = () => (
         sync server keeps an encrypted copy, which we cannot read.
       </p>
       <p>
-        Keep your recovery phrase, QR code, or recovery file in a safe place. Anyone who
-        has one of them can open your profile. If you lose them and your browser data is
-        deleted, we cannot restore your profile.
+        Keep your recovery phrase or recovery file in a safe place. Anyone who has one of
+        them can open your profile. If you lose them and your browser data is deleted, we
+        cannot restore your profile.
+      </p>
+      <p>
+        When you show a QR code for another device, our server receives your recovery
+        data. It keeps the data only in memory and deletes it after the first use, or after
+        2 minutes. Anyone who scans the code before that can open your profile.
       </p>
     </TermsSection>
 
