@@ -1,11 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { openMemoryDatabase } from "../db/database.ts";
 import { DAY_MS } from "../time.ts";
-import { createCreditBudget, CreditsExhaustedError } from "./credit-budget.ts";
+import {
+  createCreditBudget,
+  CreditsExhaustedError,
+  STREAMING_AVAILABILITY_ACCOUNT,
+  WATCHMODE_ACCOUNT,
+} from "./credit-budget.ts";
 
 const createBudget = () => {
   let time = Date.UTC(2026, 0, 31);
-  const budget = createCreditBudget(openMemoryDatabase(), () => time);
+  const budget = createCreditBudget(openMemoryDatabase(), () => time, WATCHMODE_ACCOUNT);
   return {
     budget,
     skipDay: () => {
@@ -15,33 +20,35 @@ const createBudget = () => {
 };
 
 describe("credit budget", () => {
-  test("scheduled imports stop at their share and users can go on", () => {
+  test("spending stops at the quota", () => {
     const { budget } = createBudget();
-    budget.spend("scheduled", 1750);
-    expect(budget.canSpend("scheduled", 1)).toBeFalse();
-    expect(budget.canSpend("user", 750)).toBeTrue();
-    expect(budget.canSpend("user", 751)).toBeFalse();
-  });
-
-  test("scheduled imports leave a reserve when users spent a lot", () => {
-    const { budget } = createBudget();
-    budget.spend("user", 1999);
-    expect(budget.canSpend("scheduled", 1)).toBeTrue();
-    expect(budget.canSpend("scheduled", 2)).toBeFalse();
+    budget.spend(2499);
+    expect(budget.canSpend(1)).toBeTrue();
+    expect(budget.canSpend(2)).toBeFalse();
   });
 
   test("the account numbers win over the own count", () => {
     const { budget } = createBudget();
-    budget.spend("user", 2);
+    budget.spend(2);
     budget.syncAccount({ quota: 1000, used: 1000 });
-    expect(() => budget.spend("user", 1)).toThrow(CreditsExhaustedError);
+    expect(() => budget.spend(1)).toThrow(CreditsExhaustedError);
+  });
+
+  test("each account has its own credits", () => {
+    const database = openMemoryDatabase();
+    const now = () => Date.UTC(2026, 0, 31);
+    const watchmode = createCreditBudget(database, now, WATCHMODE_ACCOUNT);
+    const main = createCreditBudget(database, now, STREAMING_AVAILABILITY_ACCOUNT);
+    main.spend(1000);
+    expect(main.canSpend(1)).toBeFalse();
+    expect(watchmode.canSpend(2500)).toBeTrue();
   });
 
   test("a new month starts with new credits", () => {
     const { budget, skipDay } = createBudget();
-    budget.spend("user", 2500);
-    expect(budget.canSpend("user", 1)).toBeFalse();
+    budget.spend(2500);
+    expect(budget.canSpend(1)).toBeFalse();
     skipDay();
-    expect(budget.canSpend("scheduled", 1)).toBeTrue();
+    expect(budget.canSpend(1)).toBeTrue();
   });
 });

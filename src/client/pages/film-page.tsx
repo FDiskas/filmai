@@ -28,7 +28,13 @@ const FilmPoster = ({ film }: { readonly film: Film }) =>
     />
   );
 
-const FilmView = ({ film }: { readonly film: Film }) => {
+const FilmView = ({
+  film,
+  isLoading,
+}: {
+  readonly film: Film;
+  readonly isLoading: boolean;
+}) => {
   const mark = usePersonalMark(film.id);
   const setMark = useSetPersonalMark();
   return (
@@ -62,7 +68,7 @@ const FilmView = ({ film }: { readonly film: Film }) => {
         <p className="max-w-prose leading-relaxed">{film.overview}</p>
       )}
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-        <WatchLinks film={film} />
+        <WatchLinks film={film} isLoading={isLoading} />
         <FilmTrailer film={film} />
       </div>
       <FamilyFilmMarks filmId={film.id} />
@@ -72,8 +78,8 @@ const FilmView = ({ film }: { readonly film: Film }) => {
 };
 
 export const FilmPage = ({ id }: { readonly id: number }) => {
-  const { film, error, isOffline } = useFilm(id);
-  if (film) return <FilmView film={film} />;
+  const { film, error, isLoading, isOffline } = useFilm(id);
+  if (film) return <FilmView film={film} isLoading={isLoading} />;
   if (isOffline) {
     return (
       <EmptyState title="This film is not saved on this device">

@@ -37,7 +37,7 @@ export interface HttpClient {
   ) => Promise<Output>;
 }
 
-/** The message fields of TMDB, Watchmode, KinoCheck and Wikimedia errors. */
+/** The message fields of TMDB, Streaming Availability, Watchmode, KinoCheck and Wikimedia errors. */
 const ErrorBody = z.object({
   status_message: z.string().optional(),
   errorMessage: z.string().optional(),

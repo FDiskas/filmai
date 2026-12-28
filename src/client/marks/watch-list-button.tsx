@@ -11,7 +11,7 @@ const useWatchListToggle = (filmId: number) => {
   const toggle = (): void => {
     const change = { isOnWatchList: !isOnWatchList };
     setMark(filmId, change);
-    confirmMarkChange(change, () => setMark(filmId, { isOnWatchList }));
+    confirmMarkChange(change, { onUndo: () => setMark(filmId, { isOnWatchList }) });
   };
   return { isOnWatchList, toggle };
 };

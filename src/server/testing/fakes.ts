@@ -64,7 +64,7 @@ export const createRegionalFilm = (
   imdbRating: 8.7,
   imdbVotes: 2_000_000,
   tmdbOffers: null,
-  watchmodeOffers: null,
+  directOffers: null,
   ...changes,
 });
 

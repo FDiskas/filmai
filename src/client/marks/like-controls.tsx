@@ -18,7 +18,9 @@ export const LikeControls = ({
   const save = (opinion: Opinion): void => {
     const change = { opinion };
     onChange(change);
-    confirmMarkChange(change, () => onChange({ opinion: EMPTY_MARK.opinion }));
+    confirmMarkChange(change, {
+      onUndo: () => onChange({ opinion: EMPTY_MARK.opinion }),
+    });
   };
   return (
     <div role="group" aria-label={`Opinion on ${filmTitle}`} className="flex gap-2">

@@ -13,6 +13,13 @@ test.each([
   expect(describeMarkChange(change)).toBe(message);
 });
 
+test("a watched film also leaves the watch list, and the message says so", () => {
+  const previous = { ...EMPTY_MARK, isOnWatchList: true };
+  expect(describeMarkChange({ isWatched: true }, previous)).toBe(
+    "Marked as watched and removed from the watch list",
+  );
+});
+
 test("a mark lists all of its parts", () => {
   expect(describeMark({ isWatched: true, opinion: "liked", isOnWatchList: true })).toBe(
     "watched, liked, on the watch list",

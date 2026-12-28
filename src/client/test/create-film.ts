@@ -23,7 +23,7 @@ export const createFilm = (overrides: Partial<Film> = {}): Film => ({
       serviceName: "Netflix",
       type: "subscription",
       url: "https://www.netflix.com/title/1",
-      source: "watchmode",
+      source: "direct",
       logoUrl: null,
       price: null,
     },

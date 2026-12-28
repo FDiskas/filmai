@@ -32,8 +32,8 @@ describe("toFilm", () => {
   });
 
   test("availability is unknown without data of both sources", () => {
-    const unknown = { hasProviderData: false, watchmodeOffers: null };
+    const unknown = { hasProviderData: false, directOffers: null };
     expect(view(unknown).isAvailabilityKnown).toBeFalse();
-    expect(view({ ...unknown, watchmodeOffers: [] }).isAvailabilityKnown).toBeTrue();
+    expect(view({ ...unknown, directOffers: [] }).isAvailabilityKnown).toBeTrue();
   });
 });

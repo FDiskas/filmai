@@ -54,6 +54,6 @@ export const toFilm = (
   backdropUrl: toProxyUrl(film.backdropUrl),
   trailerYoutubeId: film.trailerYoutubeId,
   popularity: film.popularity,
-  watchLinks: mergeWatchLinks(film, region),
-  isAvailabilityKnown: film.hasProviderData || film.watchmodeOffers !== null,
+  watchLinks: mergeWatchLinks(film),
+  isAvailabilityKnown: film.hasProviderData || film.directOffers !== null,
 });

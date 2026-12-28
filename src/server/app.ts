@@ -9,11 +9,11 @@ import { createScheduler, type Scheduler } from "./catalog/scheduler.ts";
 import { type Config, getMissingApiKeys } from "./config.ts";
 import { createCacheStore } from "./db/cache-store.ts";
 import { createCandidateStore } from "./db/candidate-store.ts";
+import { createDirectOfferStore } from "./db/direct-offer-store.ts";
 import { createFilmStore } from "./db/film-store.ts";
 import { createJobStore } from "./db/job-store.ts";
 import { createMaintenanceQueries } from "./db/maintenance-queries.ts";
 import { createRatingStore } from "./db/rating-store.ts";
-import { createWatchmodeStore } from "./db/watchmode-store.ts";
 import { createCooldown } from "./films/cooldown.ts";
 import { createFilmLoader } from "./films/film-loader.ts";
 import { createFilmService } from "./films/film-service.ts";
@@ -21,10 +21,16 @@ import { createPartLoader } from "./films/part-loader.ts";
 import { createPartRefresher } from "./films/part-refresher.ts";
 import type { Logger } from "./logger.ts";
 import { createRouter, type Router } from "./rpc/router.ts";
-import { createCreditBudget } from "./sources/credit-budget.ts";
+import {
+  createCreditBudget,
+  STREAMING_AVAILABILITY_ACCOUNT,
+  WATCHMODE_ACCOUNT,
+} from "./sources/credit-budget.ts";
+import { createFallbackSource } from "./sources/direct-offers.ts";
 import type { Transport } from "./sources/http-client.ts";
 import { createRatingSource } from "./sources/imdb-ratings.ts";
 import { createKinoCheckClient } from "./sources/kinocheck-client.ts";
+import { createStreamingAvailabilityClient } from "./sources/streaming-availability-client.ts";
 import { createTmdbClient } from "./sources/tmdb-client.ts";
 import { createWatchmodeClient } from "./sources/watchmode-client.ts";
 import { createWikiClient } from "./sources/wiki-client.ts";
@@ -56,7 +62,7 @@ export const createApp = ({
   const cache = createCacheStore(database, now);
   const films = createFilmStore(database, now);
   const ratingStore = createRatingStore(database);
-  const watchmodeStore = createWatchmodeStore(database, now);
+  const directOfferStore = createDirectOfferStore(database, now);
 
   const tmdb = createTmdbClient(config.tmdbApiKey, transport);
   const trailers = createKinoCheckClient(transport);
@@ -65,18 +71,27 @@ export const createApp = ({
     ratings: ratingStore,
     cache,
   });
-  const watchmode = createWatchmodeClient(config.watchmodeApiKey, {
-    transport,
-    cache,
-    budget: createCreditBudget(database, now),
-    now,
-  });
+  const directOffers = createFallbackSource(
+    [
+      createStreamingAvailabilityClient(config.streamingAvailabilityApiKey, {
+        transport,
+        budget: createCreditBudget(database, now, STREAMING_AVAILABILITY_ACCOUNT),
+      }),
+      createWatchmodeClient(config.watchmodeApiKey, {
+        transport,
+        cache,
+        budget: createCreditBudget(database, now, WATCHMODE_ACCOUNT),
+        now,
+      }),
+    ],
+    logger,
+  );
 
   const loader = createFilmLoader({ tmdb, films, logger, now });
   const parts = createPartLoader({
     films,
-    watchmodeStore,
-    watchmode,
+    directOfferStore,
+    directOffers,
     trailers,
     gaps: createWikiClient(transport),
   });
@@ -89,8 +104,8 @@ export const createApp = ({
   });
   const service = createFilmService({
     films,
-    watchmodeStore,
-    watchmode,
+    directOfferStore,
+    directOffers,
     tmdb,
     loader,
     parts,
@@ -121,13 +136,12 @@ export const createApp = ({
       queries: createMaintenanceQueries(database, now),
       loader,
       parts,
-      watchmode,
       logger,
     }),
     jobs: createJobStore(database),
     isEnabled: config.tmdbApiKey !== undefined,
     runHousekeeping: () => {
-      watchmodeStore.deleteExpired();
+      directOfferStore.deleteExpired();
       films.deleteExpired();
     },
     logger,
@@ -143,7 +157,7 @@ export const createApp = ({
       parts,
       trailers,
       ratings,
-      watchmode,
+      directOffers,
       logger,
     }),
     cooldown: createCooldown(REFRESH_COOLDOWN_MS, now),

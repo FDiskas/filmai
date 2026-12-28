@@ -5,10 +5,10 @@ import {
 } from "@shared/film.ts";
 import type { FilmStore } from "../db/film-store.ts";
 import type { Logger } from "../logger.ts";
+import type { FallbackSource } from "../sources/direct-offers.ts";
 import { SourceError } from "../sources/errors.ts";
 import type { RatingSource } from "../sources/imdb-ratings.ts";
 import type { TrailerSource } from "../sources/kinocheck-client.ts";
-import type { WatchmodeClient } from "../sources/watchmode-client.ts";
 import type { FilmLoader } from "./film-loader.ts";
 import type { FilmService } from "./film-service.ts";
 import type { PartLoader } from "./part-loader.ts";
@@ -31,7 +31,7 @@ export interface PartRefresherDependencies {
   readonly parts: PartLoader;
   readonly trailers: TrailerSource;
   readonly ratings: RatingSource;
-  readonly watchmode: WatchmodeClient;
+  readonly directOffers: Pick<FallbackSource, "isConfigured">;
   readonly logger: Logger;
 }
 
@@ -56,7 +56,7 @@ const getNoDataMessage = ({ id, region, part }: PartRequest): string => {
 export const createPartRefresher = (
   dependencies: PartRefresherDependencies,
 ): PartRefresher => {
-  const { films, service, loader, parts, watchmode, logger } = dependencies;
+  const { films, service, loader, parts, directOffers, logger } = dependencies;
 
   const isMissing = ({ id, region, part }: PartRequest): boolean =>
     isFilmPartMissing(service.read(id, region), part);
@@ -79,23 +79,20 @@ export const createPartRefresher = (
   const refreshTrailer: PartRefresh = async ({ id }) =>
     films.saveTrailer(id, await dependencies.trailers.loadTrailer(id));
 
-  const refreshWatchmode = async (request: PartRequest): Promise<void> => {
-    if (!watchmode.isConfigured) {
+  const refreshDirectOffers = async (request: PartRequest): Promise<void> => {
+    if (!directOffers.isConfigured) {
       if (!isMissing(request)) return;
       throw new SourceError(
-        `${getNoDataMessage(request)} according to TMDB, and WATCHMODE_API_KEY is not set on the server`,
+        `${getNoDataMessage(request)} according to TMDB, and STREAMING_AVAILABILITY_API_KEY is not set on the server`,
       );
     }
-    const planRegions = await watchmode.getPlanRegions("user");
-    if (planRegions.includes(request.region)) {
-      await parts.loadWatchmodeOffers(request.id, "user");
-    }
+    await parts.loadDirectOffers(request.id);
   };
 
   const refreshWatchLinks: PartRefresh = async (request) => {
     await loader.reload(request.id);
     try {
-      await refreshWatchmode(request);
+      await refreshDirectOffers(request);
     } catch (error) {
       if (isMissing(request)) throw error;
       logger.error(`Film ${request.id} has only TMDB links`, error);

@@ -80,7 +80,7 @@ describe("import", () => {
     expect(await client.catalog.status()).toMatchObject({
       filmCount: 2,
       lastImportError: null,
-      missingApiKeys: ["WATCHMODE_API_KEY"],
+      missingApiKeys: ["STREAMING_AVAILABILITY_API_KEY"],
     });
   });
 
@@ -199,6 +199,21 @@ describe("films", () => {
     expect(films.map(({ id }) => id)).toEqual([1, 2]);
   });
 
+  test("only an opened film uses a request for direct links", async () => {
+    const { client, scheduler, requestedUrls } = createTestApp(
+      { "movieofthenight.com": () => Response.json({ streamingOptions: {} }) },
+      { TMDB_API_KEY: "tmdb-secret", STREAMING_AVAILABILITY_API_KEY: "streaming-secret" },
+    );
+    const countRequests = (): number =>
+      requestedUrls.filter((url) => url.includes("movieofthenight.com")).length;
+    await scheduler.runDueJobs();
+    await client.catalog.list({ region: "LT" });
+    await client.films.getMany({ ids: [1, 2], region: "LT" });
+    expect(countRequests()).toBe(0);
+    await client.films.get({ id: 1, region: "LT" });
+    expect(countRequests()).toBe(1);
+  });
+
   test("getMany leaves out films that fail", async () => {
     const { client } = createTestApp();
     const films = await client.films.getMany({ ids: [1, 6, 2], region: "LT" });
@@ -243,20 +258,62 @@ describe("refreshPart", () => {
     expect(await client.films.refreshPart({ ...request, part: "cast" })).toBeDefined();
   });
 
-  test("Watchmode links are used in a region of the plan", async () => {
+  const environment = {
+    TMDB_API_KEY: "tmdb-secret",
+    STREAMING_AVAILABILITY_API_KEY: "streaming-secret",
+    WATCHMODE_API_KEY: "watchmode-secret",
+  };
+
+  test("direct links and prices come from Streaming Availability", async () => {
+    const { client, requestedUrls } = createTestApp(
+      {
+        "movieofthenight.com/v4/shows/movie/1": () =>
+          Response.json({
+            streamingOptions: {
+              lt: [
+                {
+                  service: { name: "Apple TV" },
+                  type: "rent",
+                  link: "https://apple.example/1",
+                  price: { amount: "3.99", currency: "EUR", formatted: "3.99 EUR" },
+                },
+              ],
+            },
+          }),
+      },
+      environment,
+    );
+    const film = await client.films.get(request);
+    expect(film.watchLinks).toMatchObject([
+      {
+        serviceId: "appletvstore",
+        source: "direct",
+        url: "https://apple.example/1",
+        price: { amount: 3.99, currency: "EUR" },
+      },
+      { serviceId: "netflix", source: "tmdb" },
+    ]);
+    await client.films.get(request);
+    const hosts = requestedUrls.map((url) => new URL(url).host);
+    expect(hosts.filter((host) => host === "api.movieofthenight.com")).toHaveLength(1);
+    expect(hosts).not.toContain("api.watchmode.com");
+  });
+
+  test("Watchmode links are used when Streaming Availability fails", async () => {
     const { client } = createTestApp(
       {
+        "movieofthenight.com": () => Response.json({ message: "Down" }, { status: 500 }),
         "/regions/": () => Response.json([{ country: "LT", plan_enabled: true }]),
         "/sources/": () =>
           Response.json([
             { name: "Netflix", type: "sub", region: "LT", web_url: "https://netflix.example/1" },
           ]),
       },
-      { TMDB_API_KEY: "tmdb-secret", WATCHMODE_API_KEY: "watchmode-secret" },
+      environment,
     );
     const film = await client.films.refreshPart({ ...request, part: "watchLinks" });
     expect(film.watchLinks).toMatchObject([
-      { serviceId: "netflix", source: "watchmode", url: "https://netflix.example/1" },
+      { serviceId: "netflix", source: "direct", url: "https://netflix.example/1" },
     ]);
   });
 });

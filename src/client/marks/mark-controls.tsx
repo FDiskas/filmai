@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   BookmarkIcon,
   CheckIcon,
@@ -69,11 +70,15 @@ export const MarkControls = ({
           onClick={() => {
             const change = toggle(mark);
             onChange(change);
-            confirmMarkChange(change);
+            confirmMarkChange(change, { previous: mark, onUndo: () => onChange(mark) });
           }}
           className="h-14 flex-col gap-1 px-1 text-xs"
         >
-          <ShownIcon aria-hidden strokeWidth={isPressed ? 3 : 2} className="size-5" />
+          <ShownIcon
+            aria-hidden
+            strokeWidth={isPressed ? 3 : 2}
+            className={cn("size-5", isPressed && "animate-in zoom-in-50")}
+          />
           {optionLabel}
         </Button>
       );

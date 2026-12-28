@@ -1,10 +1,10 @@
 import type { CastMember } from "@shared/film.ts";
 import type {
+  DirectOffer,
   FilmDetails,
   RegionalFilm,
   StoredFilm,
   TmdbRegionOffers,
-  WatchmodeOffer,
 } from "../films/film-record.ts";
 
 export interface FilmRow {
@@ -32,7 +32,7 @@ export interface RegionalFilmRow extends FilmRow {
   readonly rating: number | null;
   readonly votes: number | null;
   readonly tmdb_offers: string | null;
-  readonly watchmode_offers: string | null;
+  readonly direct_offers: string | null;
 }
 
 export const toStoredFilm = (row: FilmRow): StoredFilm => ({
@@ -64,10 +64,10 @@ export const toRegionalFilm = (row: RegionalFilmRow): RegionalFilm => ({
     row.tmdb_offers === null
       ? null
       : (JSON.parse(row.tmdb_offers) as TmdbRegionOffers),
-  watchmodeOffers:
-    row.watchmode_offers === null
+  directOffers:
+    row.direct_offers === null
       ? null
-      : (JSON.parse(row.watchmode_offers) as WatchmodeOffer[]),
+      : (JSON.parse(row.direct_offers) as DirectOffer[]),
 });
 
 export const toDetailParameters = (details: FilmDetails) => ({

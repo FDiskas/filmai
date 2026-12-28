@@ -51,19 +51,21 @@ The server checks every hour which jobs are due. A job that never ran starts at 
 | `main-import`     | 3 days   | The 30 newest films of each genre                                           |
 | `old-import`      | 30 days  | 20 more classics of each genre                                              |
 | `backfill-import` | 30 days  | The 5 most popular films of each genre and release year in the main catalog |
-| `enrichment`      | 1 day    | No new films. Updates details, trailers, and watch links                    |
+| `enrichment`      | 1 day    | No new films. Updates TMDB details and services, and trailers              |
 
 A search also adds the films that it finds, if they meet the limits of the imports:
 
 - Main catalog: IMDb rating of `MAIN_CATALOG_MIN_IMDB_RATING` (7) and 5,000 votes.
 - Classics, older than `CATALOG_MAX_AGE_YEARS` (20): IMDb rating of 7.5 and 50,000 votes.
 
-Watchmode links load once for each film, for 2 credits. They must be deleted after 30 days, and load again when a user opens the film. Only films that a region would lose without these links are refreshed by schedule.
+Direct watch links and prices come from the Streaming Availability API. One request gives a film in all countries, and the free plan allows 1,000 requests per month. The server makes a request only when a user opens a film, and keeps the links for 30 days.
+
+Watchmode is an optional fallback. The server uses it when the Streaming Availability API fails, has no requests left, or has no offers for a film.
 
 ## Deployment with Dokploy
 
 1. Create a Compose service from this repository. It uses `docker-compose.yml`.
-2. Set `TMDB_API_KEY`, `WATCHMODE_API_KEY`, and `EVOLU_RELAY_URL` in the environment.
+2. Set `TMDB_API_KEY`, `STREAMING_AVAILABILITY_API_KEY`, and `EVOLU_RELAY_URL` in the environment. `WATCHMODE_API_KEY` is optional.
 3. Add a domain for `app` on port 3000.
 4. Add a second domain for `evolu-relay` on port 4000. `EVOLU_RELAY_URL` is its public address, for example `wss://relay.example.com`.
 

@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { CacheStore } from "../db/cache-store.ts";
-import type { OffersByRegion, WatchmodeOffer } from "../films/film-record.ts";
 import { type Clock, DAY_MS, HOUR_MS } from "../time.ts";
-import type { CreditBudget, CreditPurpose } from "./credit-budget.ts";
+import type { CreditBudget } from "./credit-budget.ts";
+import type { DirectOfferSource } from "./direct-offers.ts";
 import { isNotFound } from "./errors.ts";
 import { createHttpClient, type Transport } from "./http-client.ts";
+import { readQuota } from "./quota-headers.ts";
 import { mapWatchmodeSources, WatchmodeSources } from "./watchmode-mapping.ts";
 
 const BASE_URL = "https://api.watchmode.com/v1";
@@ -18,6 +19,7 @@ const SOURCES_COST = 2;
 const REGIONS_MAX_AGE_MS = 7 * DAY_MS;
 const REGIONS_CACHE_KEY = "watchmode-plan-regions";
 const STATUS_INTERVAL_MS = HOUR_MS;
+const QUOTA_HEADERS = { quota: "x-account-quota", used: "x-account-quota-used" };
 
 const WatchmodeRegions = z.array(
   z.object({ country: z.string(), plan_enabled: z.boolean() }),
@@ -27,16 +29,6 @@ const WatchmodeStatus = z.object({
   quotaUsed: z.number().int(),
 });
 
-export interface WatchmodeClient {
-  readonly isConfigured: boolean;
-  /** Regions of the current plan. Empty without an API key. */
-  readonly getPlanRegions: (purpose: CreditPurpose) => Promise<string[]>;
-  readonly getOffers: (
-    filmId: number,
-    purpose: CreditPurpose,
-  ) => Promise<OffersByRegion<WatchmodeOffer[]>>;
-}
-
 export interface WatchmodeDependencies {
   readonly transport: Transport;
   readonly cache: CacheStore;
@@ -44,21 +36,15 @@ export interface WatchmodeDependencies {
   readonly now: Clock;
 }
 
-const UNCONFIGURED_CLIENT: WatchmodeClient = {
+const UNCONFIGURED_CLIENT: DirectOfferSource = {
   isConfigured: false,
-  getPlanRegions: async () => [],
   getOffers: async () => ({}),
-};
-
-const readCount = (headers: Headers, name: string): number | null => {
-  const value = Number.parseInt(headers.get(name) ?? "", 10);
-  return Number.isNaN(value) ? null : value;
 };
 
 export const createWatchmodeClient = (
   apiKey: string | undefined,
   { transport, cache, budget, now }: WatchmodeDependencies,
-): WatchmodeClient => {
+): DirectOfferSource => {
   if (apiKey === undefined) return UNCONFIGURED_CLIENT;
 
   let lastStatusAt = Number.NEGATIVE_INFINITY;
@@ -68,9 +54,8 @@ export const createWatchmodeClient = (
     headers: { "x-api-key": apiKey },
     secrets: [apiKey],
     onResponse: ({ headers }) => {
-      const quota = readCount(headers, "x-account-quota");
-      const used = readCount(headers, "x-account-quota-used");
-      if (quota !== null && used !== null) budget.syncAccount({ quota, used });
+      const account = readQuota(headers, QUOTA_HEADERS);
+      if (account !== null) budget.syncAccount(account);
     },
   });
 
@@ -82,15 +67,16 @@ export const createWatchmodeClient = (
     budget.syncAccount({ quota: status.quota, used: status.quotaUsed });
   };
 
-  const spend = async (purpose: CreditPurpose, credits: number) => {
-    if (!budget.canSpend(purpose, credits)) await syncStatus();
-    budget.spend(purpose, credits);
+  const spend = async (credits: number) => {
+    if (!budget.canSpend(credits)) await syncStatus();
+    budget.spend(credits);
   };
 
-  const getPlanRegions = async (purpose: CreditPurpose): Promise<string[]> => {
+  /** The free plan gives data for a few countries only. */
+  const getPlanRegions = async (): Promise<string[]> => {
     const cached = cache.get<string[]>(REGIONS_CACHE_KEY, REGIONS_MAX_AGE_MS);
     if (cached !== undefined) return cached;
-    await spend(purpose, REGIONS_COST);
+    await spend(REGIONS_COST);
     const regions = await http.getJson(`${BASE_URL}/regions/`, WatchmodeRegions);
     const planRegions = regions
       .filter(({ plan_enabled }) => plan_enabled)
@@ -101,11 +87,10 @@ export const createWatchmodeClient = (
 
   return {
     isConfigured: true,
-    getPlanRegions,
-    getOffers: async (filmId, purpose) => {
-      const regions = await getPlanRegions(purpose);
+    getOffers: async (filmId) => {
+      const regions = await getPlanRegions();
       if (regions.length === 0) return {};
-      await spend(purpose, SOURCES_COST);
+      await spend(SOURCES_COST);
       const url = `${BASE_URL}/title/movie-${filmId}/sources/?regions=${regions.join(",")}`;
       try {
         const sources = await http.getJson(url, WatchmodeSources);

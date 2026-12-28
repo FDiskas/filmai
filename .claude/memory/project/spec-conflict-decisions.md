@@ -8,12 +8,12 @@ updated: 2026-12-28
 
 ### Rule / Fact
 - No comments feature: decision 4 wins over the comment parts of decisions 2 and 11.
-- Watch links: free Watchmode plan plus TMDB watch providers for all other regions. This extends ADR 1.
+- Watch links: Streaming Availability API, then Watchmode, plus TMDB watch providers. This replaces the Watchmode part of ADR 1, see [[watch-data-sources]].
 - No `WATCH_REGION` ENV: decision 8 wins over decision 1 and ADR 1. The region lives in the personal profile.
 
 ### Why
-- The free Watchmode plan gives 2,500 credits per month and at most 3 countries. All 54 countries cost $349 per month (Startup plan).
-- The free plan and the IMDb datasets allow only non-commercial use.
+- The free Watchmode plan gives at most 3 countries. All 54 countries cost $349 per month.
+- The free Watchmode plan and the IMDb datasets allow only non-commercial use.
 
 ### How to apply
 - The spec text still contains the old statements. Do not implement comments or `WATCH_REGION` from it.

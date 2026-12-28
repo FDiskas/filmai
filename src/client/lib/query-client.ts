@@ -7,7 +7,7 @@ const ONE_HOUR_MS = 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * ONE_HOUR_MS;
 
 /** Increase it when the shape of cached films changes. */
-const CACHE_VERSION = "2";
+const CACHE_VERSION = "3";
 
 export const queryClient = new QueryClient({
   defaultOptions: {

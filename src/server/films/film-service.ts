@@ -2,12 +2,12 @@ import { MAX_FILMS_PER_REQUEST } from "@shared/contract.ts";
 import { type Film, isVisibleInRegion } from "@shared/film.ts";
 import { isTitleMatch, isWholeTitle } from "@shared/title-search.ts";
 import type { CatalogAdmission } from "../catalog/catalog-admission.ts";
+import type { DirectOfferStore } from "../db/direct-offer-store.ts";
 import type { FilmStore } from "../db/film-store.ts";
-import type { WatchmodeStore } from "../db/watchmode-store.ts";
 import type { Logger } from "../logger.ts";
+import type { FallbackSource } from "../sources/direct-offers.ts";
 import type { TmdbClient } from "../sources/tmdb-client.ts";
 import type { TmdbMoviePage } from "../sources/tmdb-schemas.ts";
-import type { WatchmodeClient } from "../sources/watchmode-client.ts";
 import { type Clock, getMainCatalogStartDate } from "../time.ts";
 import { isFeatureFilm } from "./feature-film.ts";
 import type { FilmLoader } from "./film-loader.ts";
@@ -31,8 +31,8 @@ export interface FilmService {
 
 export interface FilmServiceDependencies {
   readonly films: FilmStore;
-  readonly watchmodeStore: WatchmodeStore;
-  readonly watchmode: WatchmodeClient;
+  readonly directOfferStore: Pick<DirectOfferStore, "isLoaded">;
+  readonly directOffers: Pick<FallbackSource, "isConfigured">;
   readonly tmdb: TmdbClient;
   readonly loader: FilmLoader;
   readonly parts: PartLoader;
@@ -64,7 +64,7 @@ const keepRelevant = (
 export const createFilmService = (
   dependencies: FilmServiceDependencies,
 ): FilmService => {
-  const { films, watchmodeStore, watchmode, tmdb, loader, parts, admission, logger } =
+  const { films, directOfferStore, directOffers, tmdb, loader, parts, admission, logger } =
     dependencies;
 
   const getViewOptions = (region: string) => ({
@@ -90,7 +90,7 @@ export const createFilmService = (
     }
   };
 
-  const loadUncheckedParts = async (id: number, region: string) => {
+  const loadUncheckedParts = async (id: number) => {
     const film = films.get(id);
     if (film === null) return;
     const hasUncheckedGaps =
@@ -104,10 +104,8 @@ export const createFilmService = (
         if (hasUncheckedGaps) await parts.fillGaps(id);
       }),
       tryPart(id, async () => {
-        if (watchmodeStore.hasPricedOffers(id, region)) return;
-        const planRegions = await watchmode.getPlanRegions("user");
-        if (!planRegions.includes(region)) return;
-        await parts.loadWatchmodeOffers(id, "user");
+        if (!directOffers.isConfigured || directOfferStore.isLoaded(id)) return;
+        await parts.loadDirectOffers(id);
       }),
     ]);
   };
@@ -139,7 +137,7 @@ export const createFilmService = (
     read,
     get: async (id, region) => {
       await loader.ensure(id);
-      await loadUncheckedParts(id, region);
+      await loadUncheckedParts(id);
       return read(id, region);
     },
     getMany: async (ids, region) =>

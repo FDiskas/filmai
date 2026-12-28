@@ -132,6 +132,8 @@ export const useFilm = (id: number) => {
   return {
     film,
     error: loaded.error,
+    /** True while the film can still get parts that the catalog does not have, such as prices. */
+    isLoading: loaded.isFetching && loaded.data === undefined,
     isOffline: loaded.fetchStatus === "paused" || isNetworkError(loaded.error),
   };
 };

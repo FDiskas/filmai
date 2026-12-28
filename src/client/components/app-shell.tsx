@@ -13,6 +13,7 @@ import { Link, useLocation, useSearchParams } from "wouter";
 import { cn } from "cn";
 import { useCatalogStatus } from "@/films/catalog";
 import { APP_NAME } from "@/lib/app-name";
+import { isFilmPath } from "@/lib/film-path";
 import { Button } from "./ui/button.tsx";
 import { Attribution } from "./attribution.tsx";
 import { OfflineNotice } from "./offline-notice.tsx";
@@ -110,7 +111,7 @@ const CatalogNotice = () => {
 /** An installed app has no back button of the browser. */
 const BackButton = () => {
   const [location, navigate] = useLocation();
-  if (!location.startsWith("/film/")) return null;
+  if (!isFilmPath(location)) return null;
   const goBack = (): void => {
     if (history.length > 1) history.back();
     else navigate("/");

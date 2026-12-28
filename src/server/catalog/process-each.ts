@@ -6,8 +6,6 @@ const WORKER_COUNT = 4;
 export interface ProcessContext {
   readonly signal: AbortSignal;
   readonly logger: Logger;
-  /** Errors that make it useless to try the next film. */
-  readonly isFatal?: (error: unknown) => boolean;
 }
 
 /**
@@ -17,7 +15,7 @@ export interface ProcessContext {
 export const processEach = async (
   filmIds: readonly number[],
   processFilm: (filmId: number) => Promise<void>,
-  { signal, logger, isFatal = () => false }: ProcessContext,
+  { signal, logger }: ProcessContext,
 ): Promise<void> => {
   const queue = filmIds.values();
   let consecutiveFailures = 0;
@@ -25,7 +23,7 @@ export const processEach = async (
 
   const recordFailure = (filmId: number, error: unknown): void => {
     consecutiveFailures += 1;
-    if (isFatal(error) || consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
       stop ??= { reason: error };
       return;
     }

@@ -13,6 +13,11 @@ describe("completeMarkChange", () => {
     expect(completeMarkChange({ isOnWatchList: true })).toEqual({ isOnWatchList: true });
   });
 
+  test("an undo restores a film that is watched and on the watch list", () => {
+    const previous = { isWatched: true, opinion: "liked", isOnWatchList: true } as const;
+    expect(completeMarkChange(previous)).toEqual(previous);
+  });
+
   test("removing the watched mark does not touch the watch list", () => {
     expect(completeMarkChange({ isWatched: false })).toEqual({ isWatched: false });
   });

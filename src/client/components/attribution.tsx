@@ -40,7 +40,7 @@ const Sources = () => (
   </div>
 );
 
-/** TMDB and IMDb require these exact texts. */
+/** TMDB, IMDb, and Movie of the Night require these texts. */
 const Notices = () => (
   <p>
     <span className="text-foreground">
@@ -56,7 +56,16 @@ const Notices = () => (
     >
       https://www.imdb.com
     </a>
-    ). Used with permission.
+    ). Used with permission. Streaming availability information is provided by{" "}
+    <a
+      href="https://www.movieofthenight.com/about/api"
+      target="_blank"
+      rel="noreferrer"
+      className="underline underline-offset-2"
+    >
+      Streaming Availability API by Movie of the Night
+    </a>
+    .
   </p>
 );
 

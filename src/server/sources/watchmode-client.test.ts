@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createCacheStore } from "../db/cache-store.ts";
 import { openMemoryDatabase } from "../db/database.ts";
 import { createFakeTransport, type FakeRoute, TEST_NOW } from "../testing/fakes.ts";
-import { createCreditBudget, type CreditBudget } from "./credit-budget.ts";
+import { createCreditBudget, type CreditBudget, WATCHMODE_ACCOUNT } from "./credit-budget.ts";
 import { createWatchmodeClient } from "./watchmode-client.ts";
 
 const REGIONS = [
@@ -13,7 +13,7 @@ const REGIONS = [
 const createClient = (routes: Record<string, FakeRoute>) => {
   const database = openMemoryDatabase();
   const now = () => TEST_NOW;
-  const budget: CreditBudget = createCreditBudget(database, now);
+  const budget: CreditBudget = createCreditBudget(database, now, WATCHMODE_ACCOUNT);
   const { transport, requestedUrls } = createFakeTransport({
     "/regions/": () => Response.json(REGIONS),
     ...routes,
@@ -33,7 +33,7 @@ describe("Watchmode client", () => {
           { name: "Hulu", type: "sub", region: "US", web_url: "Paid plans only." },
         ]),
     });
-    expect(await client.getOffers(603, "user")).toEqual({
+    expect(await client.getOffers(603)).toEqual({
       US: [
         { name: "Netflix", type: "subscription", url: "https://n.example", price: null },
       ],
@@ -43,7 +43,7 @@ describe("Watchmode client", () => {
 
   test("an unknown film has no offers", async () => {
     const { client } = createClient({});
-    expect(await client.getOffers(1, "user")).toEqual({ US: [] });
+    expect(await client.getOffers(1)).toEqual({ US: [] });
   });
 
   test("the quota headers update the budget", async () => {
@@ -51,18 +51,17 @@ describe("Watchmode client", () => {
     const { client, budget } = createClient({
       "/sources/": () => Response.json([], { headers }),
     });
-    await client.getOffers(603, "user");
-    expect(budget.canSpend("user", 1)).toBeTrue();
-    expect(budget.canSpend("user", 2)).toBeFalse();
+    await client.getOffers(603);
+    expect(budget.canSpend(1)).toBeTrue();
+    expect(budget.canSpend(2)).toBeFalse();
   });
 
   test("used up credits stop before the paid request", async () => {
     const { client, budget, requestedUrls } = createClient({
       "/status/": () => Response.json({ quota: 2500, quotaUsed: 2500 }),
     });
-    await client.getPlanRegions("user");
     budget.syncAccount({ quota: 2500, used: 2500 });
-    await expect(client.getOffers(603, "user")).rejects.toThrow("2500 of 2500");
+    await expect(client.getOffers(603)).rejects.toThrow("2500 of 2500");
     expect(requestedUrls.some((url) => url.includes("/sources/"))).toBeFalse();
   });
 
@@ -71,8 +70,7 @@ describe("Watchmode client", () => {
       "/status/": () => Response.json({ quota: 2500, quotaUsed: 0 }),
       "/sources/": () => Response.json([]),
     });
-    await client.getPlanRegions("user");
     budget.syncAccount({ quota: 2500, used: 2500 });
-    expect(await client.getOffers(603, "user")).toEqual({ US: [] });
+    expect(await client.getOffers(603)).toEqual({ US: [] });
   });
 });

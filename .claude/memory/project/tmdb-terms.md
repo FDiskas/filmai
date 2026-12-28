@@ -21,6 +21,5 @@ updated: 2026-12-28
 ### How to apply
 - A hero shows the whole backdrop, and its text stands below or beside the image (`film-hero.tsx`). Do not copy the text-on-image look of Netflix.
 - TMDB search also matches translated titles ("Kopa" finds Dune) and split words ("d'une" for "dune"). Filter its results only when the query is the whole title of a result.
-- Watchmode gives prices without a currency. In LT it lists no rent or buy offers, so prices there are not available.
 
 Related: [[spec-conflict-decisions]]

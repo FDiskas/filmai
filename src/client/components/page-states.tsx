@@ -25,7 +25,7 @@ export const FILM_GRID_CLASS =
 
 export const FilmGridSkeleton = () => (
   <div
-    className={`${FILM_GRID_CLASS} mx-auto w-full max-w-7xl p-4 sm:p-6`}
+    className={FILM_GRID_CLASS}
     role="status"
     aria-label="Loading films"
   >

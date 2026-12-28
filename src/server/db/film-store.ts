@@ -24,7 +24,7 @@ export const TMDB_MAX_AGE_MS = 180 * DAY_MS;
 /** Tables with rows of a film, in the order in which they can be deleted. */
 const FILM_TABLES = [
   { table: "tmdb_offers", idColumn: "film_id" },
-  { table: "watchmode_offers", idColumn: "film_id" },
+  { table: "direct_offers", idColumn: "film_id" },
   { table: "films", idColumn: "id" },
 ] as const;
 
@@ -47,12 +47,12 @@ export interface FilmStore {
 
 const REGIONAL_FILMS = `
   SELECT films.*, rating, votes,
-    tmdb_offers.offers AS tmdb_offers, watchmode_offers.offers AS watchmode_offers
+    tmdb_offers.offers AS tmdb_offers, direct_offers.offers AS direct_offers
   FROM films
   LEFT JOIN imdb_ratings ON imdb_ratings.imdb_number = films.imdb_number
   LEFT JOIN tmdb_offers ON tmdb_offers.film_id = films.id AND tmdb_offers.region = $region
-  LEFT JOIN watchmode_offers
-    ON watchmode_offers.film_id = films.id AND watchmode_offers.region = $region`;
+  LEFT JOIN direct_offers
+    ON direct_offers.film_id = films.id AND direct_offers.region = $region`;
 
 // A missing overview or poster keeps the old value, which can come from Wikipedia.
 const UPSERT_DETAILS = `

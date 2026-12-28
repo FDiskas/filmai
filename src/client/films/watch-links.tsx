@@ -1,9 +1,16 @@
 import type { Film, Price, WatchLink } from "@shared/film";
 import { ExternalLinkIcon, PlayIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getRegionName } from "@/lib/region-name";
 import { useRegion } from "@/profile/profile";
 import { MissingPart } from "./missing-part.tsx";
+import {
+  getServiceSearchUrl,
+  getUnlistedServiceSearches,
+  type ServiceSearch,
+  type TitleSearch,
+} from "./service-search.ts";
 
 const TYPE_LABELS: Record<WatchLink["type"], string> = {
   subscription: "Stream with a subscription",
@@ -23,6 +30,8 @@ const ACTION_LABELS: Record<WatchLink["type"], string> = {
   buy: "Buy on",
 };
 
+const TMDB_LABEL = "Details on TMDB";
+
 export const getStreamingServiceNames = (film: Film): string[] => [
   ...new Set(
     film.watchLinks
@@ -33,9 +42,14 @@ export const getStreamingServiceNames = (film: Film): string[] => [
 
 /** The cheapest way to watch that opens the film in the service itself. */
 const findDirectLink = (film: Film): WatchLink | undefined => {
-  const directLinks = film.watchLinks.filter(({ source }) => source === "watchmode");
+  const directLinks = film.watchLinks.filter(({ source }) => source === "direct");
   return TYPES.flatMap((type) => directLinks.filter((link) => link.type === type))[0];
 };
+
+const formatPrice = ({ amount, currency }: Price): string =>
+  currency === null
+    ? `${amount.toFixed(2)} in local currency`
+    : amount.toLocaleString("en", { style: "currency", currency });
 
 export const WatchNowButton = ({ film }: { readonly film: Film }) => {
   const link = findDirectLink(film);
@@ -46,41 +60,69 @@ export const WatchNowButton = ({ film }: { readonly film: Film }) => {
         <PlayIcon className="fill-current" aria-hidden />
         <span className="truncate">
           {ACTION_LABELS[link.type]} {link.serviceName}
+          {link.price && ` from ${formatPrice(link.price)}`}
         </span>
       </a>
     </Button>
   );
 };
 
-const formatPrice = ({ amount, currency }: Price): string =>
-  currency === null
-    ? `${amount.toFixed(2)} in local currency`
-    : amount.toLocaleString("en", { style: "currency", currency });
-
-const OfferPrice = ({ link }: { readonly link: WatchLink }) => {
+const OfferPrice = ({
+  link,
+  isLoading,
+}: {
+  readonly link: WatchLink;
+  readonly isLoading: boolean;
+}) => {
   if (!isPaidOffer(link)) return null;
-  return link.price ? (
-    <span className="font-semibold tabular-nums">from {formatPrice(link.price)}</span>
-  ) : (
-    <span className="text-muted-foreground">Price not listed</span>
+  if (link.price) {
+    return <span className="font-semibold tabular-nums">from {formatPrice(link.price)}</span>;
+  }
+  return (
+    <span className="text-muted-foreground">
+      {isLoading ? "Loading price…" : "Price not listed"}
+    </span>
   );
 };
 
-/** A TMDB link opens the TMDB page of the film, so the row must not promise the service. */
-const getLinkLabel = ({ source, serviceName }: WatchLink): string =>
-  source === "watchmode" ? `Open ${serviceName}` : "Details on TMDB";
+interface Destination {
+  readonly url: string;
+  readonly label: string;
+}
 
-const ServiceRow = ({ link }: { readonly link: WatchLink }) => (
+/** The label says what opens, because not every offer has a link to the film in the service. */
+const getDestination = (
+  { source, serviceId, serviceName, url }: WatchLink,
+  search: TitleSearch,
+): Destination => {
+  if (source === "direct") return { url, label: `Open ${serviceName}` };
+  const searchUrl = getServiceSearchUrl(serviceId, search);
+  return searchUrl === null
+    ? { url, label: TMDB_LABEL }
+    : { url: searchUrl, label: `Search ${serviceName}` };
+};
+
+const ServiceRow = ({
+  name,
+  logoUrl = null,
+  destination,
+  children,
+}: {
+  readonly name: string;
+  readonly logoUrl?: string | null;
+  readonly destination: Destination;
+  readonly children?: ReactNode;
+}) => (
   <li>
     <a
-      href={link.url}
+      href={destination.url}
       target="_blank"
       rel="noreferrer"
       className="flex min-h-12 items-center gap-3 rounded-md bg-secondary px-2.5 py-1.5 text-sm transition-colors hover:bg-accent"
     >
-      {link.logoUrl && (
+      {logoUrl && (
         <img
-          src={link.logoUrl}
+          src={logoUrl}
           alt=""
           width={32}
           height={32}
@@ -89,24 +131,58 @@ const ServiceRow = ({ link }: { readonly link: WatchLink }) => (
         />
       )}
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-        <span className="font-medium">{link.serviceName}</span>
-        <OfferPrice link={link} />
+        <span className="font-medium">{name}</span>
+        {children}
       </span>
       <span className="inline-flex max-w-1/2 shrink-0 items-center gap-1.5 text-right text-xs text-muted-foreground">
-        {getLinkLabel(link)}
+        {destination.label}
         <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden />
       </span>
     </a>
   </li>
 );
 
-export const WatchLinks = ({ film }: { readonly film: Film }) => {
-  const regionName = getRegionName(useRegion());
-  const hasTmdbLinks = film.watchLinks.some(({ source }) => source === "tmdb");
+const ServiceGroup = ({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) => (
+  <div className="space-y-1.5">
+    <h3 className="font-sans text-sm text-muted-foreground">{title}</h3>
+    <ul className="space-y-1.5">{children}</ul>
+  </div>
+);
+
+const UnlistedServices = ({ searches }: { readonly searches: readonly ServiceSearch[] }) =>
+  searches.length > 0 && (
+    <ServiceGroup title="Not listed, but you can check">
+      {searches.map(({ id, name, url }) => (
+        <ServiceRow key={id} name={name} destination={{ url, label: `Search ${name}` }} />
+      ))}
+    </ServiceGroup>
+  );
+
+export const WatchLinks = ({
+  film,
+  isLoading,
+}: {
+  readonly film: Film;
+  /** True while the prices of the film can still arrive. */
+  readonly isLoading: boolean;
+}) => {
+  const region = useRegion();
+  const regionName = getRegionName(region);
+  const offers = film.watchLinks.map((link) => ({
+    link,
+    destination: getDestination(link, { title: film.title, region }),
+  }));
+  const hasTmdbRows = offers.some(({ destination }) => destination.label === TMDB_LABEL);
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Where to watch in {regionName}</h2>
-      {film.watchLinks.length === 0 && (
+      {offers.length === 0 && (
         <div className="space-y-1">
           {film.isAvailabilityKnown && (
             <p>No service in {regionName} has this film right now.</p>
@@ -115,23 +191,26 @@ export const WatchLinks = ({ film }: { readonly film: Film }) => {
         </div>
       )}
       {TYPES.map((type) => {
-        const links = film.watchLinks.filter((link) => link.type === type);
+        const typeOffers = offers.filter(({ link }) => link.type === type);
         return (
-          links.length > 0 && (
-            <div key={type} className="space-y-1.5">
-              <h3 className="font-sans text-sm text-muted-foreground">
-                {TYPE_LABELS[type]}
-              </h3>
-              <ul className="space-y-1.5">
-                {links.map((link) => (
-                  <ServiceRow key={`${link.serviceId}-${link.url}`} link={link} />
-                ))}
-              </ul>
-            </div>
+          typeOffers.length > 0 && (
+            <ServiceGroup key={type} title={TYPE_LABELS[type]}>
+              {typeOffers.map(({ link, destination }) => (
+                <ServiceRow
+                  key={link.serviceId}
+                  name={link.serviceName}
+                  logoUrl={link.logoUrl}
+                  destination={destination}
+                >
+                  <OfferPrice link={link} isLoading={isLoading} />
+                </ServiceRow>
+              ))}
+            </ServiceGroup>
           )
         );
       })}
-      {hasTmdbLinks && (
+      <UnlistedServices searches={getUnlistedServiceSearches(film, region)} />
+      {hasTmdbRows && (
         <p className="text-xs text-muted-foreground">
           For some services we have no direct link. Those rows open the TMDB page of this
           film, which links to the service.

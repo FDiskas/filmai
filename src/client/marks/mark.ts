@@ -31,9 +31,12 @@ export const EMPTY_MARK: MarkState = {
   isOnWatchList: false,
 };
 
-/** A watched film leaves the watch list. The user can add it again to watch it once more. */
+/**
+ * A watched film leaves the watch list. The user can add it again to watch it once more, so a
+ * change that names the watch list keeps its value.
+ */
 export const completeMarkChange = (change: MarkChange): MarkChange =>
-  change.isWatched === true ? { ...change, isOnWatchList: false } : change;
+  change.isWatched === true ? { isOnWatchList: false, ...change } : change;
 
 export const markChangeToColumns = (change: MarkChange) => ({
   ...(change.isWatched !== undefined && {

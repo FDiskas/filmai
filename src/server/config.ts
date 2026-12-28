@@ -18,6 +18,7 @@ const Environment = z.object({
   PORT: withDefault(z.coerce.number<string>().int().min(1).max(65_535), "3000"),
   DATA_DIR: withDefault(z.string(), "./data"),
   TMDB_API_KEY: optionalText,
+  STREAMING_AVAILABILITY_API_KEY: optionalText,
   WATCHMODE_API_KEY: optionalText,
   EVOLU_RELAY_URL: withDefault(
     z.url({ protocol: /^wss?$/ }),
@@ -37,6 +38,8 @@ export interface Config {
   readonly port: number;
   readonly dataDir: string;
   readonly tmdbApiKey: string | undefined;
+  readonly streamingAvailabilityApiKey: string | undefined;
+  /** Optional, because Watchmode is only the fallback. */
   readonly watchmodeApiKey: string | undefined;
   readonly evoluRelayUrl: string;
   readonly maxAgeYears: number;
@@ -58,6 +61,7 @@ export const parseConfig = (
     port: values.PORT,
     dataDir: resolve(values.DATA_DIR),
     tmdbApiKey: values.TMDB_API_KEY,
+    streamingAvailabilityApiKey: values.STREAMING_AVAILABILITY_API_KEY,
     watchmodeApiKey: values.WATCHMODE_API_KEY,
     evoluRelayUrl: values.EVOLU_RELAY_URL,
     maxAgeYears: values.CATALOG_MAX_AGE_YEARS,
@@ -68,5 +72,7 @@ export const parseConfig = (
 
 export const getMissingApiKeys = (config: Config): string[] => [
   ...(config.tmdbApiKey === undefined ? ["TMDB_API_KEY"] : []),
-  ...(config.watchmodeApiKey === undefined ? ["WATCHMODE_API_KEY"] : []),
+  ...(config.streamingAvailabilityApiKey === undefined
+    ? ["STREAMING_AVAILABILITY_API_KEY"]
+    : []),
 ];

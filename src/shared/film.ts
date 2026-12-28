@@ -30,8 +30,8 @@ export const WatchLink = z.object({
   serviceName: z.string(),
   type: z.enum(["subscription", "free", "rent", "buy"]),
   url: z.url(),
-  /** `tmdb` links open the TMDB watch page, `watchmode` links open the film in the service. */
-  source: z.enum(["watchmode", "tmdb"]),
+  /** `tmdb` links open the TMDB watch page, `direct` links open the film in the service. */
+  source: z.enum(["direct", "tmdb"]),
   logoUrl: ImageUrl.nullable(),
   /** The lowest known price of a rent or buy offer. TMDB offers have no price. */
   price: Price.nullable(),

@@ -1,4 +1,4 @@
-import type { CastMember, WatchLink } from "@shared/film.ts";
+import type { CastMember, Price, WatchLink } from "@shared/film.ts";
 
 export type OfferType = WatchLink["type"];
 
@@ -14,12 +14,12 @@ export interface TmdbRegionOffers {
   readonly offers: readonly TmdbOffer[];
 }
 
-export interface WatchmodeOffer {
+/** An offer with a link that opens the film in the service. */
+export interface DirectOffer {
   readonly name: string;
   readonly type: OfferType;
   readonly url: string;
-  /** In the currency of the region. Missing in data that was stored without prices. */
-  readonly price?: number | null;
+  readonly price: Price | null;
 }
 
 export type OffersByRegion<Offers> = Readonly<Record<string, Offers>>;
@@ -61,8 +61,8 @@ export interface RegionalFilm extends StoredFilm {
   readonly imdbRating: number | null;
   readonly imdbVotes: number | null;
   readonly tmdbOffers: TmdbRegionOffers | null;
-  /** Null when Watchmode data was never loaded for this region or is expired. */
-  readonly watchmodeOffers: readonly WatchmodeOffer[] | null;
+  /** Null when no offers were loaded for this region or they are expired. */
+  readonly directOffers: readonly DirectOffer[] | null;
 }
 
 /** Parts that Wikipedia and Commons can fill. */

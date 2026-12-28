@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type {
+  DirectOffer,
   OffersByRegion,
   OfferType,
-  WatchmodeOffer,
 } from "../films/film-record.ts";
+import { getRegionCurrency } from "../films/region-currency.ts";
 
 export const WatchmodeSources = z.array(
   z.object({
@@ -34,8 +35,8 @@ const isWebUrl = (url: string): boolean => {
 export const mapWatchmodeSources = (
   sources: WatchmodeSources,
   regions: readonly string[],
-): OffersByRegion<WatchmodeOffer[]> => {
-  const offers: Record<string, WatchmodeOffer[]> = Object.fromEntries(
+): OffersByRegion<DirectOffer[]> => {
+  const offers: Record<string, DirectOffer[]> = Object.fromEntries(
     regions.map((region) => [region, []]),
   );
   for (const { name, type, region, web_url: url, price } of sources) {
@@ -46,7 +47,7 @@ export const mapWatchmodeSources = (
       type: offerType,
       url,
       // Watchmode sends 0 when it does not know the price.
-      price: price || null,
+      price: price ? { amount: price, currency: getRegionCurrency(region) } : null,
     });
   }
   return offers;

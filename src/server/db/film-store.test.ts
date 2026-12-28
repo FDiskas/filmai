@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { createLoadedFilm, TEST_NOW } from "../testing/fakes.ts";
 import { DAY_MS } from "../time.ts";
 import { openMemoryDatabase } from "./database.ts";
+import { createDirectOfferStore } from "./direct-offer-store.ts";
 import { createFilmStore, TMDB_MAX_AGE_MS } from "./film-store.ts";
 import { createMaintenanceQueries } from "./maintenance-queries.ts";
-import { createWatchmodeStore } from "./watchmode-store.ts";
 
 const createStores = () => {
   const clock = { time: TEST_NOW };
@@ -13,7 +13,7 @@ const createStores = () => {
   return {
     clock,
     films: createFilmStore(database, now),
-    watchmode: createWatchmodeStore(database, now),
+    directOffers: createDirectOfferStore(database, now),
     queries: createMaintenanceQueries(database, now),
   };
 };
@@ -37,36 +37,40 @@ const NETFLIX = {
   name: "Netflix",
   type: "subscription",
   url: "https://netflix.example/1",
+  price: null,
 } as const;
 
-test("Watchmode data is deleted after 30 days and not loaded again by schedule", () => {
-  const { clock, films, watchmode, queries } = createStores();
+test("direct offers stay for 30 days", () => {
+  const { clock, films, directOffers } = createStores();
   films.save(createLoadedFilm());
-  films.addToCatalog(603);
-  expect(queries.listForWatchmode()).toEqual([603]);
-  watchmode.save(603, { US: [] });
-  clock.time += 27 * DAY_MS;
-  watchmode.deleteExpired();
-  expect(watchmode.hasPricedOffers(603, "US")).toBeTrue();
+  expect(directOffers.isLoaded(603)).toBeFalse();
+  directOffers.save(603, { LT: [NETFLIX] });
+  clock.time += 30 * DAY_MS - 1;
+  directOffers.deleteExpired();
+  expect(directOffers.isLoaded(603)).toBeTrue();
+  expect(films.getInRegion(603, "LT")?.directOffers).toEqual([NETFLIX]);
 
-  clock.time += 3 * DAY_MS;
-  watchmode.deleteExpired();
-  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
-  expect(queries.listForWatchmode()).toEqual([]);
+  clock.time += 1;
+  directOffers.deleteExpired();
+  expect(directOffers.isLoaded(603)).toBeFalse();
+  expect(films.getInRegion(603, "LT")?.directOffers).toBeNull();
 });
 
-test("Watchmode data is refreshed only when a region has no TMDB offers", () => {
-  const { clock, films, watchmode, queries } = createStores();
-  const offers = { LT: { link: "", offers: [] } };
-  films.save({ ...createLoadedFilm({ id: 1 }), offers });
-  films.save({ ...createLoadedFilm({ id: 2 }), offers });
-  for (const id of [1, 2]) films.addToCatalog(id);
-  watchmode.save(1, { LT: [NETFLIX], US: [] });
-  watchmode.save(2, { LT: [], US: [NETFLIX] });
-  expect(queries.listForWatchmode()).toEqual([]);
+test("temporary offers are loaded again after one day", () => {
+  const { clock, films, directOffers } = createStores();
+  films.save(createLoadedFilm());
+  directOffers.saveTemporary(603, { LT: [NETFLIX] });
+  clock.time += DAY_MS - 1;
+  expect(directOffers.isLoaded(603)).toBeTrue();
+  clock.time += 1;
+  expect(directOffers.isLoaded(603)).toBeFalse();
+});
 
-  clock.time += 27 * DAY_MS;
-  expect(queries.listForWatchmode()).toEqual([2]);
+test("a film without offers is not requested again", () => {
+  const { films, directOffers } = createStores();
+  films.save(createLoadedFilm());
+  directOffers.save(603, {});
+  expect(directOffers.isLoaded(603)).toBeTrue();
 });
 
 test("TMDB data is deleted when it could not be updated for 6 months", () => {
@@ -78,15 +82,4 @@ test("TMDB data is deleted when it could not be updated for 6 months", () => {
   clock.time += 1;
   films.deleteExpired();
   expect(films.get(603)).toBeNull();
-});
-
-test("paid offers without a stored price are loaded again", () => {
-  const { films, watchmode } = createStores();
-  films.save(createLoadedFilm());
-  const rental = { name: "Amazon", type: "rent", url: "https://amazon.example" } as const;
-  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
-  watchmode.save(603, { US: [rental] });
-  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
-  watchmode.save(603, { US: [{ ...rental, price: null }] });
-  expect(watchmode.hasPricedOffers(603, "US")).toBeTrue();
 });
