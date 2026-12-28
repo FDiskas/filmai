@@ -1,4 +1,3 @@
-import type { Embedder } from "../films/embedder.ts";
 import type { LoadedFilm, RegionalFilm } from "../films/film-record.ts";
 import type { Fetch, Transport } from "../sources/http-client.ts";
 import type { TmdbMovie } from "../sources/tmdb-schemas.ts";
@@ -68,12 +67,6 @@ export const createRegionalFilm = (
   watchmodeOffers: null,
   ...changes,
 });
-
-export const fakeEmbedder: Embedder = {
-  model: "test-model",
-  dimensions: 2,
-  embed: async (texts) => texts.map(() => [0.6, 0.8]),
-};
 
 export type FakeRoute = (url: URL) => Response | Promise<Response>;
 

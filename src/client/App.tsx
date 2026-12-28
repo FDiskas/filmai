@@ -6,7 +6,9 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { DatabaseNotice } from "@/components/database-notice";
 import { EmptyState, FilmGridSkeleton } from "@/components/page-states";
 import { evoluApp, EvoluAppProvider } from "@/evolu/app";
+import { APP_NAME } from "@/lib/app-name";
 import { FamilyProvider } from "@/family/family-context";
+import { PersonalMarksProvider } from "@/marks/personal-marks";
 import { CatalogPage } from "@/pages/catalog-page";
 import { FamilyPage } from "@/pages/family-page";
 import { FilmPage } from "@/pages/film-page";
@@ -14,7 +16,11 @@ import { ListsPage } from "@/pages/lists-page";
 import { RecommendationsPage } from "@/pages/recommendations-page";
 import { SearchPage } from "@/pages/search-page";
 import { SettingsPage } from "@/pages/settings-page";
+import { TermsPage } from "@/pages/terms-page";
 import { NoProfile } from "@/profile/no-profile";
+
+/** The default button of a message is too small for a finger. */
+const TOAST_OPTIONS = { actionButtonStyle: { height: 44, minWidth: 64, justifyContent: "center" } };
 
 const Pages = () => (
   <Switch>
@@ -32,9 +38,10 @@ const Pages = () => (
     <Route path="/search" component={SearchPage} />
     <Route path="/family" component={FamilyPage} />
     <Route path="/settings" component={SettingsPage} />
+    <Route path="/terms" component={TermsPage} />
     <Route>
       <EmptyState title="Page not found">
-        This address does not match any page in Filmai.
+        This address does not match any page in {APP_NAME}.
       </EmptyState>
     </Route>
   </Switch>
@@ -50,7 +57,9 @@ export const App = () => (
             <AppShell>
               <ErrorBoundary>
                 <Suspense fallback={<FilmGridSkeleton />}>
-                  <Pages />
+                  <PersonalMarksProvider>
+                    <Pages />
+                  </PersonalMarksProvider>
                 </Suspense>
               </ErrorBoundary>
             </AppShell>
@@ -58,6 +67,6 @@ export const App = () => (
         </EvoluAppProvider>
       </Suspense>
     </ErrorBoundary>
-    <Toaster theme="dark" position="top-center" richColors />
+    <Toaster theme="dark" position="top-center" richColors toastOptions={TOAST_OPTIONS} />
   </>
 );

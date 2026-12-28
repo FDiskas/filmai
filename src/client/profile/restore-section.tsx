@@ -1,5 +1,7 @@
 import { type ChangeEvent, type SubmitEvent, useId, useState } from "react";
 import { toast } from "sonner";
+import { FileField } from "@/components/file-field";
+import { Panel } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,8 +68,7 @@ export const RestoreSection = () => {
   };
 
   return (
-    <section className="space-y-4">
-      <h2 className="text-xl font-semibold">Open an existing profile here</h2>
+    <Panel title="Open an existing profile here">
       {scanned && (
         <ScannedProfile
           data={scanned}
@@ -79,21 +80,17 @@ export const RestoreSection = () => {
       )}
       <form onSubmit={restorePhrase} className="space-y-2">
         <Label htmlFor={phraseId}>Recovery phrase</Label>
-        <div className="flex gap-2">
-          <Input id={phraseId} name="phrase" required autoComplete="off" spellCheck={false} />
-          <Button type="submit">Open profile</Button>
-        </div>
+        <Input id={phraseId} name="phrase" required autoComplete="off" spellCheck={false} />
+        <Button type="submit">Open profile</Button>
       </form>
       <div className="space-y-2">
         <Label htmlFor={fileId}>Recovery file</Label>
-        <Input
+        <FileField
           id={fileId}
-          type="file"
           accept="application/json,.json"
           onChange={restoreFile}
-          className="max-w-96"
         />
       </div>
-    </section>
+    </Panel>
   );
 };

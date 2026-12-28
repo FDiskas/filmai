@@ -1,6 +1,8 @@
 import { isVisibleInRegion } from "@shared/film";
 import { useMemo, useState } from "react";
+import { Link } from "wouter";
 import { EmptyState, FilmGridSkeleton, PageHeading } from "@/components/page-states";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFamilyMarks } from "@/family/family-marks";
 import { useActiveFamily } from "@/family/family-context";
@@ -11,7 +13,7 @@ import { FilterBar } from "@/filters/filter-bar";
 import { filterFilms } from "@/filters/film-filter";
 import { useFilmFilter } from "@/filters/use-film-filter";
 import { getRegionName } from "@/lib/region-name";
-import type { FilmMark } from "@/marks/mark";
+import { type FilmMark, hasMark } from "@/marks/mark";
 import { usePersonalMarks } from "@/marks/personal-marks";
 import { useRegion } from "@/profile/profile";
 
@@ -22,7 +24,13 @@ const LISTS = [
   { id: "disliked", label: "Disliked", includes: (mark: FilmMark) => mark.opinion === "disliked" },
 ] as const;
 
-type ListId = (typeof LISTS)[number]["id"];
+type List = (typeof LISTS)[number];
+type ListId = List["id"];
+
+/** Several family members can mark the same film, so each film counts once. */
+const getFilmIds = (marks: readonly FilmMark[], { includes }: List): number[] => [
+  ...new Set(marks.filter(includes).map(({ filmId }) => filmId)),
+];
 
 const MarkedFilms = ({
   marks,
@@ -35,29 +43,51 @@ const MarkedFilms = ({
   const filterState = useFilmFilter();
   const ids = useMemo(() => {
     const list = LISTS.find(({ id }) => id === listId);
-    const listMarks = marks.filter((mark) => list?.includes(mark));
-    return [...new Set(listMarks.map(({ filmId }) => filmId))];
+    return list ? getFilmIds(marks, list) : [];
   }, [marks, listId]);
-  const { films, isPending } = useFilmsByIds(ids);
+  // Loads the films of all lists, so each list also works offline after a visit to one of them.
+  const markedIds = useMemo(
+    () => [...new Set(marks.filter(hasMark).map(({ filmId }) => filmId))],
+    [marks],
+  );
+  const { films: markedFilms, isPending } = useFilmsByIds(markedIds);
+  const films = useMemo(() => {
+    const filmsById = new Map(markedFilms.map((film) => [film.id, film]));
+    return ids.flatMap((id) => filmsById.get(id) ?? []);
+  }, [ids, markedFilms]);
   const visibleFilms = useMemo(() => films.filter(isVisibleInRegion), [films]);
   const shownFilms = filterFilms(visibleFilms, filterState.filter);
   const hiddenCount = films.length - visibleFilms.length;
+  const notLoadedCount = ids.length - films.length;
 
   if (ids.length === 0) {
     return (
-      <EmptyState title="This list is empty">
+      <EmptyState
+        title="This list is empty"
+        action={
+          <Button asChild>
+            <Link href="/">Browse films</Link>
+          </Button>
+        }
+      >
         Open a film and mark it to add it here.
       </EmptyState>
     );
   }
   if (isPending) return <FilmGridSkeleton />;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <FilterBar films={visibleFilms} {...filterState} />
       {hiddenCount > 0 && (
         <p className="text-sm text-muted-foreground">
           {hiddenCount} more {hiddenCount === 1 ? "film is" : "films are"} on this list
           but not available in {regionName}.
+        </p>
+      )}
+      {notLoadedCount > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {notLoadedCount} more {notLoadedCount === 1 ? "film" : "films"} could not be
+          loaded. Open this list again when you are online.
         </p>
       )}
       {shownFilms.length === 0 ? (
@@ -78,23 +108,30 @@ export const ListsPage = () => {
   const personalMarks = usePersonalMarks();
   const familyMarks = useFamilyMarks();
   const isFamilyScope = family !== null && scope === "family";
+  const marks = isFamilyScope ? familyMarks : personalMarks;
   return (
-    <div className="space-y-6">
-      <PageHeading title={isFamilyScope ? `Lists of ${family.workspace.name}` : "My lists"} />
-      <div className="flex flex-wrap gap-3">
-        <Tabs value={listId} onValueChange={(value) => setListId(value as ListId)}>
-          <TabsList aria-label="List">
-            {LISTS.map(({ id, label }) => (
-              <TabsTrigger key={id} value={id}>
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        {family && <ScopeTabs scope={scope} onChange={setScope} />}
-      </div>
-      <MarkedFilms marks={isFamilyScope ? familyMarks : personalMarks} listId={listId} />
+    <div className="space-y-3">
+      <PageHeading
+        title={isFamilyScope ? `Lists of ${family.workspace.name}` : "My lists"}
+        action={family && <ScopeTabs scope={scope} onChange={setScope} />}
+      />
+      <Tabs value={listId} onValueChange={(value) => setListId(value as ListId)}>
+        <TabsList aria-label="List" className="grid w-full max-w-lg grid-cols-4">
+          {LISTS.map((list) => (
+            <TabsTrigger
+              key={list.id}
+              value={list.id}
+              className="h-12 flex-col gap-0 px-1 text-xs sm:text-sm"
+            >
+              <span className="text-base leading-tight font-bold tabular-nums">
+                {getFilmIds(marks, list).length}
+              </span>
+              {list.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <MarkedFilms marks={marks} listId={listId} />
     </div>
   );
 };
-

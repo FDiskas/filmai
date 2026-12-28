@@ -2,6 +2,17 @@
 @import "tw-animate-css";
 @import "@fontsource-variable/bricolage-grotesque";
 
+/* The app is always dark, so the colors must not change with the setting of the system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Rows scroll by touch, by keyboard, and with the arrow buttons. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @theme inline {
   --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
   --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
@@ -21,6 +32,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-text: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--border);
   --color-ring: var(--primary);
@@ -44,7 +56,8 @@
   --muted-foreground: oklch(0.74 0.02 60);
   --primary: oklch(0.72 0.16 28);
   --primary-foreground: oklch(0.18 0.03 28);
-  --destructive: oklch(0.62 0.2 18);
+  --destructive: oklch(0.55 0.2 18);
+  --destructive-text: oklch(0.78 0.13 18);
   --border: oklch(0.95 0.012 80 / 14%);
   --rating: oklch(0.84 0.14 88);
 }
@@ -67,6 +80,11 @@
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
+  }
+
+  a,
+  button {
+    touch-action: manipulation;
   }
 }
 

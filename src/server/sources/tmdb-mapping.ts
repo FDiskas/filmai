@@ -7,6 +7,7 @@ import type {
   TmdbRegionOffers,
 } from "../films/film-record.ts";
 import { parseImdbId } from "../films/imdb-id.ts";
+import { getTmdbImageUrl } from "./tmdb-images.ts";
 import type {
   TmdbMovie,
   TmdbProvider,
@@ -14,20 +15,8 @@ import type {
   TmdbReleaseDates,
 } from "./tmdb-schemas.ts";
 
-const IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
-const POSTER_SIZE = "w500";
-const BACKDROP_SIZE = "w1280";
-const LOGO_SIZE = "w92";
 const MAX_CAST_MEMBERS = 15;
 const THEATRICAL_RELEASE_TYPE = 3;
-
-const getImageUrl = (
-  path: string | null | undefined,
-  size: string,
-): string | null => (path ? `${IMAGE_BASE_URL}/${size}${path}` : null);
-
-export const getLogoUrl = (path: string | null): string | null =>
-  getImageUrl(path, LOGO_SIZE);
 
 const toCast = (movie: TmdbMovie): CastMember[] =>
   (movie.credits?.cast ?? [])
@@ -110,8 +99,8 @@ export const mapTmdbMovie = (movie: TmdbMovie): LoadedFilm => ({
     genreIds: movie.genres.map(({ id }) => id),
     cast: toCast(movie),
     certificates: toCertificates(movie.release_dates),
-    posterUrl: getImageUrl(movie.poster_path, POSTER_SIZE),
-    backdropUrl: getImageUrl(movie.backdrop_path, BACKDROP_SIZE),
+    posterUrl: getTmdbImageUrl(movie.poster_path, "poster"),
+    backdropUrl: getTmdbImageUrl(movie.backdrop_path, "backdrop"),
   },
   offers: toOffersByRegion(movie),
 });

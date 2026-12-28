@@ -1,5 +1,5 @@
 import { PositiveInt } from "@evolu/common";
-import { useCallback, useMemo } from "react";
+import { createContext, type ReactNode, use, useCallback, useMemo } from "react";
 import { createQuery, useEvolu, useQuery } from "@/evolu/app";
 import { createMarkId } from "@/evolu/schema";
 import {
@@ -21,7 +21,7 @@ const personalMarksQuery = createQuery((db) =>
     .orderBy((eb) => eb.fn.coalesce("updatedAt", "createdAt"), "desc"),
 );
 
-export const usePersonalMarks = (): readonly FilmMark[] => {
+const usePersonalMarksQuery = (): readonly FilmMark[] => {
   const rows = useQuery(personalMarksQuery);
   return useMemo(
     () =>
@@ -34,10 +34,30 @@ export const usePersonalMarks = (): readonly FilmMark[] => {
   );
 };
 
-export const usePersonalMark = (filmId: number): MarkState => {
-  const marks = usePersonalMarks();
-  return marks.find((mark) => mark.filmId === filmId) ?? EMPTY_MARK;
+interface PersonalMarks {
+  readonly marks: readonly FilmMark[];
+  readonly marksByFilmId: ReadonlyMap<number, FilmMark>;
+}
+
+const PersonalMarksContext = createContext<PersonalMarks>({
+  marks: [],
+  marksByFilmId: new Map(),
+});
+
+/** Reads the marks once, because a page can show hundreds of films that each need their mark. */
+export const PersonalMarksProvider = ({ children }: { readonly children: ReactNode }) => {
+  const marks = usePersonalMarksQuery();
+  const value = useMemo(
+    () => ({ marks, marksByFilmId: new Map(marks.map((mark) => [mark.filmId, mark])) }),
+    [marks],
+  );
+  return <PersonalMarksContext value={value}>{children}</PersonalMarksContext>;
 };
+
+export const usePersonalMarks = (): readonly FilmMark[] => use(PersonalMarksContext).marks;
+
+export const usePersonalMark = (filmId: number): MarkState =>
+  use(PersonalMarksContext).marksByFilmId.get(filmId) ?? EMPTY_MARK;
 
 export const useSetPersonalMark = () => {
   const evolu = useEvolu();

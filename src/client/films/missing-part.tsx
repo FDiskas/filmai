@@ -20,10 +20,13 @@ const PART_LABELS: Record<FilmPart, string> = {
 export const MissingPart = ({
   filmId,
   part,
+  shortLabel,
   className,
 }: {
   readonly filmId: number;
   readonly part: FilmPart;
+  /** For narrow places. The default text names the part in full. */
+  readonly shortLabel?: string;
   readonly className?: string;
 }) => {
   const { refresh, isPending } = useRefreshFilmPart();
@@ -35,11 +38,11 @@ export const MissingPart = ({
       onClick={() => refresh(filmId, part)}
       aria-label={`Try to load the ${label} again`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2",
+        "inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2",
         className,
       )}
     >
-      No {label}
+      {shortLabel ?? `No ${label}`}
       <RefreshCwIcon
         aria-hidden
         className={cn("size-3.5", isPending && "animate-spin")}

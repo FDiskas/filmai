@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createLoadedFilm, TEST_NOW } from "../testing/fakes.ts";
 import { DAY_MS } from "../time.ts";
 import { openMemoryDatabase } from "./database.ts";
-import { createFilmStore } from "./film-store.ts";
+import { createFilmStore, TMDB_MAX_AGE_MS } from "./film-store.ts";
 import { createMaintenanceQueries } from "./maintenance-queries.ts";
 import { createWatchmodeStore } from "./watchmode-store.ts";
 
@@ -43,10 +43,32 @@ test("Watchmode data is refreshed before 30 days and deleted after them", () => 
 
   clock.time += 27 * DAY_MS;
   watchmode.deleteExpired();
-  expect(watchmode.hasOffers(603, "US")).toBeTrue();
+  expect(watchmode.hasPricedOffers(603, "US")).toBeTrue();
   expect(queries.listForWatchmode()).toEqual([603]);
 
   clock.time += 3 * DAY_MS;
   watchmode.deleteExpired();
-  expect(watchmode.hasOffers(603, "US")).toBeFalse();
+  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
+});
+
+test("TMDB data is deleted when it could not be updated for 6 months", () => {
+  const { clock, films } = createStores();
+  films.save({ ...createLoadedFilm(), offers: { LT: { link: "", offers: [] } } });
+  clock.time += TMDB_MAX_AGE_MS - 1;
+  films.deleteExpired();
+  expect(films.get(603)).not.toBeNull();
+  clock.time += 1;
+  films.deleteExpired();
+  expect(films.get(603)).toBeNull();
+});
+
+test("paid offers without a stored price are loaded again", () => {
+  const { films, watchmode } = createStores();
+  films.save(createLoadedFilm());
+  const rental = { name: "Amazon", type: "rent", url: "https://amazon.example" } as const;
+  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
+  watchmode.save(603, { US: [rental] });
+  expect(watchmode.hasPricedOffers(603, "US")).toBeFalse();
+  watchmode.save(603, { US: [{ ...rental, price: null }] });
+  expect(watchmode.hasPricedOffers(603, "US")).toBeTrue();
 });

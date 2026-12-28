@@ -89,7 +89,7 @@ const useFamilyTransitions = (family: FamilyContextValue): void => {
     switch (family.type) {
       case "inviteReady":
         acceptInvite(family.connection, family, name);
-        toast.success("You joined the family workspace.");
+        toast.success("You joined the family.");
         break;
       case "inviteUsed":
         forgetFamily(family.connection);
@@ -97,7 +97,7 @@ const useFamilyTransitions = (family: FamilyContextValue): void => {
         break;
       case "removed":
         forgetFamily(family.connection);
-        toast.info("You are no longer a member of the family workspace.");
+        toast.info("You are no longer a member of the family.");
         break;
       default:
         break;

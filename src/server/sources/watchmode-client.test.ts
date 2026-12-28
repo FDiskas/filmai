@@ -34,7 +34,9 @@ describe("Watchmode client", () => {
         ]),
     });
     expect(await client.getOffers(603, "user")).toEqual({
-      US: [{ name: "Netflix", type: "subscription", url: "https://n.example" }],
+      US: [
+        { name: "Netflix", type: "subscription", url: "https://n.example", price: null },
+      ],
     });
     expect(requestedUrls[1]).toEndWith("/title/movie-603/sources/?regions=US");
   });

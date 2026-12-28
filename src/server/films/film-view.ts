@@ -1,4 +1,5 @@
 import type { Film, FilmSection } from "@shared/film.ts";
+import { toProxyUrl } from "../sources/tmdb-images.ts";
 import type { RegionalFilm, StoredFilm } from "./film-record.ts";
 import { formatImdbId } from "./imdb-id.ts";
 import { mergeWatchLinks } from "./watch-links.ts";
@@ -49,10 +50,10 @@ export const toFilm = (
   ageRating: getAgeRating(film.certificates, region),
   genreIds: [...film.genreIds],
   cast: [...film.cast],
-  posterUrl: film.posterUrl,
-  backdropUrl: film.backdropUrl,
+  posterUrl: toProxyUrl(film.posterUrl),
+  backdropUrl: toProxyUrl(film.backdropUrl),
   trailerYoutubeId: film.trailerYoutubeId,
   popularity: film.popularity,
-  watchLinks: mergeWatchLinks(film),
+  watchLinks: mergeWatchLinks(film, region),
   isAvailabilityKnown: film.hasProviderData || film.watchmodeOffers !== null,
 });

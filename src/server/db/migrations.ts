@@ -80,4 +80,5 @@ export const MIGRATIONS: readonly string[] = [
     scheduled_used INTEGER NOT NULL
   );
   `,
+  `DROP TABLE film_vectors;`,
 ];

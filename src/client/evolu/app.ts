@@ -17,6 +17,7 @@ export const { evoluError, syncState } = deps;
 
 export const evoluApp = run.orThrow(
   createEvoluApp(Schema, {
+    // The name of the local database. A new name would hide the existing data of the users.
     appName: AppName.orThrow("Filmai"),
     auth: { type: "InstantStart" },
     createFirstAppOwner: true,

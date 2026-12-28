@@ -4,6 +4,9 @@ export const DEFAULT_REGION = "LT";
 
 export const RegionCode = z.string().regex(/^[A-Z]{2}$/);
 
+/** A path of the image proxy of this server, or an absolute Wikimedia URL. */
+const ImageUrl = z.string().min(1);
+
 export const CastMember = z.object({
   /** TMDB person id. */
   id: z.number().int(),
@@ -14,6 +17,13 @@ export const CastMember = z.object({
 });
 export type CastMember = z.infer<typeof CastMember>;
 
+export const Price = z.object({
+  amount: z.number().positive(),
+  /** ISO 4217 code, or null when the currency of the region is unknown. */
+  currency: z.string().nullable(),
+});
+export type Price = z.infer<typeof Price>;
+
 export const WatchLink = z.object({
   /** Stable service key: the lower-case service name without punctuation. */
   serviceId: z.string(),
@@ -22,8 +32,9 @@ export const WatchLink = z.object({
   url: z.url(),
   /** `tmdb` links open the TMDB watch page, `watchmode` links open the film in the service. */
   source: z.enum(["watchmode", "tmdb"]),
-  /** Absolute logo URL. */
-  logoUrl: z.url().nullable(),
+  logoUrl: ImageUrl.nullable(),
+  /** The lowest known price of a rent or buy offer. TMDB offers have no price. */
+  price: Price.nullable(),
 });
 export type WatchLink = z.infer<typeof WatchLink>;
 
@@ -51,10 +62,9 @@ export const Film = z.object({
   ageRating: z.string().nullable(),
   genreIds: z.array(z.number().int()),
   cast: z.array(CastMember),
-  /** Absolute poster URL. */
-  posterUrl: z.url().nullable(),
-  /** Absolute backdrop URL. Decorative, so a missing one does not make the film incomplete. */
-  backdropUrl: z.url().nullable(),
+  posterUrl: ImageUrl.nullable(),
+  /** Decorative, so a missing one does not make the film incomplete. */
+  backdropUrl: ImageUrl.nullable(),
   trailerYoutubeId: z.string().nullable(),
   popularity: z.number(),
   /** Watch links in the requested region only. */

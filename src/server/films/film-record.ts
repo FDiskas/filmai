@@ -18,6 +18,8 @@ export interface WatchmodeOffer {
   readonly name: string;
   readonly type: OfferType;
   readonly url: string;
+  /** In the currency of the region. Missing in data that was stored without prices. */
+  readonly price?: number | null;
 }
 
 export type OffersByRegion<Offers> = Readonly<Record<string, Offers>>;

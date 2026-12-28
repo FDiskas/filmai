@@ -6,6 +6,7 @@ import {
   createRecoveryFile,
   createRecoveryLink,
   parseInviteLink,
+  parsePastedInvite,
   parseRecoveryFile,
   parseRecoveryLink,
   parseRecoveryPhrase,
@@ -17,11 +18,24 @@ const { mnemonic } = testAppOwner;
 const recovery = { profileMnemonic: mnemonic, familyMnemonic: mnemonic };
 const getHash = (link: string): string => new URL(link).hash;
 
+const invite = {
+  mnemonic,
+  inviteId: FamilyInviteId.orThrow(createIdFromString("invite")),
+};
+
+test("an invite can be pasted together with other text", () => {
+  const message = `Join us: ${createInviteLink(invite)}\nSee you!`;
+  expect(parsePastedInvite(message)).toEqual(invite);
+});
+
+test.each(["", "hello", "https://films.example/family"])(
+  "pasted text %p has no invite",
+  (text) => {
+    expect(parsePastedInvite(text)).toBeNull();
+  },
+);
+
 test("an invite survives the link", () => {
-  const invite = {
-    mnemonic,
-    inviteId: FamilyInviteId.orThrow(createIdFromString("invite")),
-  };
   expect(parseInviteLink(getHash(createInviteLink(invite)))).toEqual(invite);
 });
 
@@ -45,7 +59,7 @@ describe("damaged data", () => {
   });
 
   test.each(["", "{}", "not json"])("recovery file %p", (text) => {
-    expect(() => parseRecoveryFile(text)).toThrow("not a valid Filmai recovery file");
+    expect(() => parseRecoveryFile(text)).toThrow("not a valid Film Picks recovery file");
   });
 
   test("recovery phrase", () => {

@@ -1,9 +1,11 @@
 import { MAX_FILMS_PER_REQUEST } from "@shared/contract.ts";
 import { type Film, isVisibleInRegion } from "@shared/film.ts";
+import { isTitleMatch, isWholeTitle } from "@shared/title-search.ts";
 import type { FilmStore } from "../db/film-store.ts";
 import type { WatchmodeStore } from "../db/watchmode-store.ts";
 import type { Logger } from "../logger.ts";
 import type { TmdbClient } from "../sources/tmdb-client.ts";
+import type { TmdbMoviePage } from "../sources/tmdb-schemas.ts";
 import type { WatchmodeClient } from "../sources/watchmode-client.ts";
 import { type Clock, getMainCatalogStartDate } from "../time.ts";
 import { isFeatureFilm } from "./feature-film.ts";
@@ -13,7 +15,7 @@ import type { PartLoader } from "./part-loader.ts";
 
 export interface SearchResult {
   readonly films: Film[];
-  readonly unavailableCount: number;
+  readonly unavailableFilms: Film[];
 }
 
 export interface FilmService {
@@ -36,6 +38,25 @@ export interface FilmServiceDependencies {
   readonly now: Clock;
   readonly maxAgeYears: number;
 }
+
+type TmdbResult = TmdbMoviePage["results"][number];
+type TitleCheck = typeof isTitleMatch;
+
+/**
+ * TMDB also finds words that are split differently, such as "d'une" for "dune". These films are
+ * only dropped when the query is the title of a found film. Otherwise the user can have searched
+ * for a translated title, such as "Kopa" for "Dune", which only TMDB knows.
+ */
+const keepRelevant = (
+  results: readonly TmdbResult[],
+  query: string,
+): readonly TmdbResult[] => {
+  const passes = (check: TitleCheck) => (film: TmdbResult): boolean =>
+    check(film.title, query) || check(film.original_title, query);
+  return results.some(passes(isWholeTitle))
+    ? results.filter(passes(isTitleMatch))
+    : results;
+};
 
 export const createFilmService = (
   dependencies: FilmServiceDependencies,
@@ -80,7 +101,7 @@ export const createFilmService = (
         if (hasUncheckedGaps) await parts.fillGaps(id);
       }),
       tryPart(id, async () => {
-        if (watchmodeStore.hasOffers(id, region)) return;
+        if (watchmodeStore.hasPricedOffers(id, region)) return;
         const planRegions = await watchmode.getPlanRegions("user");
         if (!planRegions.includes(region)) return;
         await parts.loadWatchmodeOffers(id, "user");
@@ -123,17 +144,16 @@ export const createFilmService = (
     getMany,
     search: async (query, region) => {
       const page = await tmdb.searchByTitle(query);
-      const ids = page.results
+      const ids = keepRelevant(page.results, query)
         .filter(({ genre_ids }) =>
           isFeatureFilm({ genreIds: genre_ids, runtimeMinutes: null }),
         )
         .map(({ id }) => id)
         .slice(0, MAX_FILMS_PER_REQUEST);
       const features = (await getMany(ids, region)).filter(isFeatureFilm);
-      const visible = features.filter(isVisibleInRegion);
       return {
-        films: visible,
-        unavailableCount: features.length - visible.length,
+        films: features.filter(isVisibleInRegion),
+        unavailableFilms: features.filter((film) => !isVisibleInRegion(film)),
       };
     },
   };

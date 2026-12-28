@@ -6,7 +6,8 @@ import { type Clock, DAY_MS } from "../time.ts";
 export const WATCHMODE_MAX_AGE_MS = 30 * DAY_MS;
 
 export interface WatchmodeStore {
-  readonly hasOffers: (filmId: number, region: string) => boolean;
+  /** False when nothing is stored, or when paid offers were stored without their prices. */
+  readonly hasPricedOffers: (filmId: number, region: string) => boolean;
   readonly save: (
     filmId: number,
     offers: OffersByRegion<readonly WatchmodeOffer[]>,
@@ -14,12 +15,15 @@ export interface WatchmodeStore {
   readonly deleteExpired: () => void;
 }
 
+const isPriceChecked = ({ type, price }: WatchmodeOffer): boolean =>
+  (type !== "rent" && type !== "buy") || price !== undefined;
+
 export const createWatchmodeStore = (
   database: Database,
   now: Clock,
 ): WatchmodeStore => {
-  const select = database.query<{ film_id: number }, [string, number]>(
-    "SELECT film_id FROM watchmode_offers WHERE region = ? AND film_id = ?",
+  const select = database.query<{ offers: string }, [string, number]>(
+    "SELECT offers FROM watchmode_offers WHERE region = ? AND film_id = ?",
   );
   const deleteFilm = database.query(
     "DELETE FROM watchmode_offers WHERE film_id = ?",
@@ -39,7 +43,12 @@ export const createWatchmodeStore = (
     },
   );
   return {
-    hasOffers: (filmId, region) => select.get(region, filmId) !== null,
+    hasPricedOffers: (filmId, region) => {
+      const row = select.get(region, filmId);
+      if (row === null) return false;
+      const offers = JSON.parse(row.offers) as WatchmodeOffer[];
+      return offers.every(isPriceChecked);
+    },
     save: (filmId, offers) => {
       save(filmId, offers);
     },

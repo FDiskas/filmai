@@ -1,8 +1,10 @@
 import { useId, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { FilterOption } from "./filter-options.ts";
 
-const MAX_SUGGESTIONS = 8;
+/** The list fits into the filter sheet of a small phone. */
+const MAX_SUGGESTIONS = 5;
 
 export const ActorFilter = ({
   actors,
@@ -13,6 +15,7 @@ export const ActorFilter = ({
   readonly actorId: number | null;
   readonly onChange: (actorId: number | null) => void;
 }) => {
+  const inputId = useId();
   const listId = useId();
   const selectedName = actors.find(({ id }) => id === actorId)?.name ?? "";
   const [draft, setDraft] = useState<string | null>(null);
@@ -53,10 +56,13 @@ export const ActorFilter = ({
   };
 
   return (
-    <div className="relative">
+    <div className="relative col-span-2 min-w-0">
+      <Label htmlFor={inputId} className="mb-2">
+        Actor
+      </Label>
       <Input
+        id={inputId}
         role="combobox"
-        aria-label="Actor"
         aria-expanded={isOpen}
         aria-controls={listId}
         aria-autocomplete="list"
@@ -70,14 +76,13 @@ export const ActorFilter = ({
         }}
         onKeyDown={handleKeyDown}
         onBlur={closeEditor}
-        className="w-44"
       />
       <ul
         id={listId}
         role="listbox"
         aria-label="Actors"
         hidden={!isOpen}
-        className="absolute z-30 mt-1 w-64 rounded-md border bg-popover p-1 shadow-lg"
+        className="absolute right-0 z-30 mt-1 w-full min-w-56 rounded-md border bg-popover p-1 shadow-lg"
       >
         {suggestions.map(({ id, name }, index) => (
           <li
@@ -88,7 +93,7 @@ export const ActorFilter = ({
             // Keeps the focus in the input, so its blur does not close the list first.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => choose(id)}
-            className="cursor-pointer rounded-sm px-2 py-1.5 text-sm hover:bg-accent aria-selected:bg-accent"
+            className="flex min-h-11 cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent aria-selected:bg-accent"
           >
             {name}
           </li>

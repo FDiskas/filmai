@@ -1,5 +1,6 @@
 import type { Region } from "@shared/contract.ts";
 import type { CacheStore } from "../db/cache-store.ts";
+import { TMDB_MAX_AGE_MS } from "../db/film-store.ts";
 import type { Logger } from "../logger.ts";
 import type { TmdbClient } from "../sources/tmdb-client.ts";
 import { DAY_MS } from "../time.ts";
@@ -30,7 +31,7 @@ export const createRegionService = ({
       cache.set(CACHE_KEY, regions);
       return regions;
     } catch (error) {
-      const outdated = cache.get<Region[]>(CACHE_KEY);
+      const outdated = cache.get<Region[]>(CACHE_KEY, TMDB_MAX_AGE_MS);
       if (outdated === undefined) throw error;
       logger.error("Regions could not be updated", error);
       return outdated;

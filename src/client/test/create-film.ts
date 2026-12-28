@@ -25,6 +25,7 @@ export const createFilm = (overrides: Partial<Film> = {}): Film => ({
       url: "https://www.netflix.com/title/1",
       source: "watchmode",
       logoUrl: null,
+      price: null,
     },
   ],
   isAvailabilityKnown: true,

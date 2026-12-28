@@ -2,9 +2,9 @@ import { join } from "node:path";
 import { createApp } from "./app.ts";
 import { getMissingApiKeys, parseConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
-import { createLocalEmbedder } from "./films/embedder.ts";
 import { createRequestHandler } from "./http/request-handler.ts";
 import { consoleLogger as logger } from "./logger.ts";
+import type { Transport } from "./sources/http-client.ts";
 import { SECOND_MS } from "./time.ts";
 
 const CLIENT_DIRECTORY = join(import.meta.dir, "../../dist/client");
@@ -14,11 +14,14 @@ const SHUTDOWN_TIMEOUT_MS = 5 * SECOND_MS;
 
 const config = parseConfig(process.env);
 const database = openDatabase(config.dataDir);
+const transport: Transport = {
+  fetch: (url, init) => fetch(url, init),
+  sleep: Bun.sleep,
+};
 const { router, scheduler } = createApp({
   config,
   database,
-  embedder: createLocalEmbedder(config.dataDir),
-  transport: { fetch: (url, init) => fetch(url, init), sleep: Bun.sleep },
+  transport,
   logger,
   now: Date.now,
 });
@@ -31,6 +34,7 @@ const server = Bun.serve({
     logger,
     clientDirectory: CLIENT_DIRECTORY,
     evoluRelayUrl: config.evoluRelayUrl,
+    fetch: transport.fetch,
     hasDevEvents: !config.isProduction,
   }),
   error: (error) => {

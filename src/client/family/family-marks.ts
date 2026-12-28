@@ -13,6 +13,7 @@ import {
 import type { FamilyConnection } from "./family-actions.ts";
 import { useActiveFamily } from "./family-context.tsx";
 import type { FamilyMember } from "./family-state.ts";
+import { canEditFamilyMarks } from "./permissions.ts";
 
 export interface FamilyMark extends FilmMark {
   readonly member: FamilyMember;
@@ -61,6 +62,7 @@ export const useSetFamilyMark = () => {
     (filmId: number, change: MarkChange) => {
       if (!family) return;
       const { connection, workspace } = family;
+      if (!canEditFamilyMarks(workspace.self)) return;
       connection.evolu.upsert(
         "familyMark",
         {

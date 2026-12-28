@@ -11,15 +11,12 @@ import { createFilmStore } from "./db/film-store.ts";
 import { createJobStore } from "./db/job-store.ts";
 import { createMaintenanceQueries } from "./db/maintenance-queries.ts";
 import { createRatingStore } from "./db/rating-store.ts";
-import { createVectorStore } from "./db/vector-store.ts";
 import { createWatchmodeStore } from "./db/watchmode-store.ts";
 import { createCooldown } from "./films/cooldown.ts";
-import type { Embedder } from "./films/embedder.ts";
 import { createFilmLoader } from "./films/film-loader.ts";
 import { createFilmService } from "./films/film-service.ts";
 import { createPartLoader } from "./films/part-loader.ts";
 import { createPartRefresher } from "./films/part-refresher.ts";
-import { createVectorService } from "./films/vector-service.ts";
 import type { Logger } from "./logger.ts";
 import { createRouter, type Router } from "./rpc/router.ts";
 import { createCreditBudget } from "./sources/credit-budget.ts";
@@ -36,7 +33,6 @@ const REFRESH_COOLDOWN_MS = 30 * SECOND_MS;
 export interface AppDependencies {
   readonly config: Config;
   readonly database: Database;
-  readonly embedder: Embedder;
   readonly transport: Transport;
   readonly logger: Logger;
   readonly now: Clock;
@@ -51,7 +47,6 @@ export interface App {
 export const createApp = ({
   config,
   database,
-  embedder,
   transport,
   logger,
   now,
@@ -94,11 +89,6 @@ export const createApp = ({
     now,
     maxAgeYears: config.maxAgeYears,
   });
-  const vectors = createVectorService({
-    films,
-    vectors: createVectorStore(database, embedder.model),
-    embedder,
-  });
 
   const importer = createGenreImporter({
     tmdb,
@@ -120,20 +110,21 @@ export const createApp = ({
       queries: createMaintenanceQueries(database, now),
       loader,
       parts,
-      vectors,
       watchmode,
       logger,
     }),
     jobs: createJobStore(database),
     isEnabled: config.tmdbApiKey !== undefined,
-    runHousekeeping: watchmodeStore.deleteExpired,
+    runHousekeeping: () => {
+      watchmodeStore.deleteExpired();
+      films.deleteExpired();
+    },
     logger,
     now,
   });
 
   const router = createRouter({
     films: service,
-    loader,
     refresher: createPartRefresher({
       films,
       service,
@@ -145,7 +136,6 @@ export const createApp = ({
       logger,
     }),
     cooldown: createCooldown(REFRESH_COOLDOWN_MS, now),
-    vectors,
     regions: createRegionService({ tmdb, cache, logger }),
     getStatus: () => {
       const { isRunning, lastImportAt, lastError } = scheduler.getStatus();

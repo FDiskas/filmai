@@ -1,7 +1,9 @@
 import { Mnemonic } from "@evolu/common";
 import { z } from "zod";
 import { FamilyInviteId } from "@/evolu/schema";
+import { APP_NAME } from "./app-name.ts";
 
+/** Existing files and links contain this value, so it does not follow the app name. */
 const RECOVERY_FILE_TYPE = "filmai-recovery";
 
 const mnemonicSchema = z.string().transform((value, context) => {
@@ -64,6 +66,10 @@ export const createInviteLink = (invite: Invite): string =>
 export const parseInviteLink = (hash: string): Invite | null =>
   parseLink(hash, "join", Invite);
 
+/** Reads an invite that a user pasted, with or without the text around the link. */
+export const parsePastedInvite = (text: string): Invite | null =>
+  parseInviteLink(/#join=[^\s"'<>]+/.exec(text)?.[0] ?? "");
+
 export const createRecoveryLink = (data: RecoveryData): string =>
   createLink("/settings", "restore", toRecoveryPayload(data));
 
@@ -85,7 +91,7 @@ export const parseRecoveryFile = (text: string): RecoveryData => {
   try {
     return RecoveryData.parse(JSON.parse(text));
   } catch {
-    throw new Error("This is not a valid Filmai recovery file.");
+    throw new Error(`This is not a valid ${APP_NAME} recovery file.`);
   }
 };
 

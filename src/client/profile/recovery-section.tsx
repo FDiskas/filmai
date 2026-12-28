@@ -2,12 +2,13 @@ import { useState } from "react";
 import { DownloadIcon, TriangleAlertIcon } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { QrCode } from "@/components/qr-code";
+import { Panel } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { useEvolu } from "@/evolu/app";
 import { useFamily } from "@/family/family-context";
 import { createRecoveryFile, createRecoveryLink, type RecoveryData } from "@/lib/share-links";
 
-const RECOVERY_FILE_NAME = "filmai-recovery.json";
+const RECOVERY_FILE_NAME = "film-picks-recovery.json";
 
 const download = (file: Blob): void => {
   const url = URL.createObjectURL(file);
@@ -49,13 +50,12 @@ export const RecoverySection = () => {
   const { appOwner } = useEvolu();
   const family = useFamily();
   return (
-    <section className="space-y-4">
-      <h2 className="text-xl font-semibold">Use this profile on another device</h2>
-      <p className="flex max-w-prose gap-3 rounded-md border border-rating/50 p-3">
+    <Panel title="Use this profile on another device">
+      <p className="flex max-w-prose gap-3 rounded-md border border-rating/50 p-3 text-sm">
         <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-rating" aria-hidden />
         <span>
           Anyone who has the QR code, the phrase, or the file can open your profile and
-          your family workspace. The file has no password. Without one of them, nobody can
+          your family. The file has no password. Without one of them, nobody can
           restore a lost profile.
         </span>
       </p>
@@ -69,6 +69,6 @@ export const RecoverySection = () => {
       ) : (
         <Button onClick={() => setIsShown(true)}>Show recovery options</Button>
       )}
-    </section>
+    </Panel>
   );
 };

@@ -1,4 +1,4 @@
-# Filmai
+# Film Picks
 
 An offline-first PWA that shows new, popular, and classic films that you can watch in your country. It recommends films from your own marks, and a family can share marks in a common workspace.
 
@@ -31,7 +31,7 @@ The first start imports the catalog. Films appear step by step. All server data 
 | `src/client` | The React app. `evolu` holds the schema of the personal and family data |
 | `scripts`    | Client build and development script                                     |
 
-Marks, profiles, and family data live in the browser in Evolu, and reach other devices end-to-end encrypted through the relay. Recommendations are ranked in the browser. The server stores no personal data. It receives only film ids, search text, and the watch region in requests.
+Marks, profiles, and family data live in the browser in Evolu, and reach other devices end-to-end encrypted through the relay. Recommendations are ranked in the browser, by the genres, lead actors, and decade of the liked films. The server stores no personal data. It receives only film ids, search text, and the watch region in requests.
 
 ## Deployment with Dokploy
 
@@ -46,4 +46,10 @@ Back up the volume `evolu-relay-data`. It holds the encrypted copy of all user d
 
 ## Data licenses
 
-The free Watchmode plan and the IMDb datasets allow only non-commercial use. The credits in the page footer are required.
+The free Watchmode plan, the IMDb datasets, and the TMDB API allow only non-commercial use. The credits and the TMDB logo in the page footer are required.
+
+The [TMDB terms](https://www.themoviedb.org/api-terms-of-use) also set these limits:
+
+- No use with machine learning or AI. Do not add embeddings or other models that read film data.
+- No cache of more than 6 months. The server passes images on through `/images` with a cache time of 30 days, and deletes film data that it could not update for 180 days.
+- No changed images. Show posters and backdrops whole, without filters or overlays.

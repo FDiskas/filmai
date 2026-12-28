@@ -1,7 +1,8 @@
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MarkControls } from "@/marks/mark-controls";
-import { EMPTY_MARK, type MarkState } from "@/marks/mark";
+import { EMPTY_MARK } from "@/marks/mark";
+import { describeMark } from "@/marks/mark-messages";
 import { useActiveFamily } from "./family-context.tsx";
 import {
   deleteFamilyMark,
@@ -9,15 +10,6 @@ import {
   useSetFamilyMark,
 } from "./family-marks.ts";
 import { canEditFamilyMarks } from "./permissions.ts";
-
-export const describeMark = (mark: MarkState): string =>
-  [
-    mark.isWatched && "watched",
-    mark.opinion !== "neutral" && mark.opinion,
-    mark.isOnWatchList && "on the watch list",
-  ]
-    .filter(Boolean)
-    .join(", ");
 
 export const FamilyFilmMarks = ({ filmId }: { readonly filmId: number }) => {
   const family = useActiveFamily();
@@ -33,13 +25,17 @@ export const FamilyFilmMarks = ({ filmId }: { readonly filmId: number }) => {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Shared with {workspace.name}</h2>
-      {canEdit && (
+      <h2 className="text-lg font-semibold">Shared with {workspace.name}</h2>
+      {canEdit ? (
         <MarkControls
           label={`My marks in ${workspace.name}`}
           mark={ownMark}
           onChange={(change) => setFamilyMark(filmId, change)}
         />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          You can view the marks of this family. Ask the owner for the right to edit.
+        </p>
       )}
       {otherMarks.length > 0 && (
         <ul className="space-y-1">

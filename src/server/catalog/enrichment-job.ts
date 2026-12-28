@@ -1,7 +1,6 @@
 import type { MaintenanceQueries } from "../db/maintenance-queries.ts";
 import type { FilmLoader } from "../films/film-loader.ts";
 import type { PartLoader } from "../films/part-loader.ts";
-import type { VectorService } from "../films/vector-service.ts";
 import type { Logger } from "../logger.ts";
 import { CreditsExhaustedError } from "../sources/credit-budget.ts";
 import { getErrorMessage } from "../sources/errors.ts";
@@ -20,17 +19,15 @@ export interface EnrichmentDependencies {
   readonly queries: MaintenanceQueries;
   readonly loader: FilmLoader;
   readonly parts: PartLoader;
-  readonly vectors: VectorService;
   readonly watchmode: WatchmodeClient;
   readonly logger: Logger;
 }
 
-/** Updates catalog films and loads their trailers, vectors, missing parts and direct links. */
+/** Updates catalog films and loads their trailers, missing parts and direct links. */
 export const createEnrichmentJob = ({
   queries,
   loader,
   parts,
-  vectors,
   watchmode,
   logger,
 }: EnrichmentDependencies): ScheduledJob => {
@@ -65,7 +62,6 @@ export const createEnrichmentJob = ({
         processEach(queries.listWithGaps(), parts.fillGaps, context),
         loadWatchmodeOffers(signal),
       ]);
-      await vectors.ensure(queries.listCatalogIds(), signal);
       const failure = results.find(({ status }) => status === "rejected");
       if (failure?.status === "rejected") throw failure.reason;
     },

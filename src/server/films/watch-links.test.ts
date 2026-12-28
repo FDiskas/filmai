@@ -38,31 +38,31 @@ describe("mergeWatchLinks", () => {
       watchmodeOffers: [
         { name: "Disney+", type: "subscription", url: "https://disney.example/1" },
       ],
-    });
+    }, "US");
     expect(links.map(({ serviceId, source, url }) => [serviceId, source, url])).toEqual([
       ["disneyplus", "watchmode", "https://disney.example/1"],
       ["hulu", "tmdb", LINK],
     ]);
-    expect(links[0]?.logoUrl).toBe("https://image.tmdb.org/t/p/w92/logo.jpg");
+    expect(links[0]?.logoUrl).toBe("/images/w92/logo.jpg");
   });
 
-  test("video qualities and price tiers of one service give one link per type", () => {
+  test("video qualities and price tiers of one service give the cheapest link per type", () => {
     const links = mergeWatchLinks({
       tmdbOffers: null,
       watchmodeOffers: [
-        { name: "Amazon", type: "rent", url: "https://amazon.example/hd" },
-        { name: "Amazon", type: "rent", url: "https://amazon.example/sd" },
+        { name: "Amazon", type: "rent", url: "https://amazon.example/hd", price: 4.99 },
+        { name: "Amazon", type: "rent", url: "https://amazon.example/sd", price: 3.99 },
         { name: "Amazon", type: "buy", url: "https://amazon.example/hd" },
       ],
-    });
-    expect(links.map(({ type, url }) => [type, url])).toEqual([
-      ["rent", "https://amazon.example/hd"],
-      ["buy", "https://amazon.example/hd"],
+    }, "GB");
+    expect(links.map(({ type, url, price }) => [type, url, price])).toEqual([
+      ["rent", "https://amazon.example/sd", { amount: 3.99, currency: "GBP" }],
+      ["buy", "https://amazon.example/hd", null],
     ]);
   });
 
   test("an empty Watchmode answer keeps the TMDB links", () => {
     const tmdbOffers = createTmdbOffers({ name: "Hulu", type: "subscription" });
-    expect(mergeWatchLinks({ tmdbOffers, watchmodeOffers: [] })).toHaveLength(1);
+    expect(mergeWatchLinks({ tmdbOffers, watchmodeOffers: [] }, "US")).toHaveLength(1);
   });
 });

@@ -5,9 +5,13 @@ declare const __BUILD_ID__: string;
 declare const __PRECACHE_URLS__: readonly string[];
 
 const SHELL_CACHE = `shell-${__BUILD_ID__}`;
-const IMAGE_CACHE = "images";
+/** Another name than before, so that images without an age limit are deleted. */
+const IMAGE_CACHE = "film-images";
 const MAX_CACHED_IMAGES = 1_500;
-const IMAGE_HOST = "image.tmdb.org";
+const IMAGE_PATH_PREFIX = "/images/";
+const DAY_MS = 24 * 60 * 60 * 1_000;
+/** The TMDB terms forbid to keep an image for longer than 6 months. */
+const MAX_IMAGE_AGE_MS = 150 * DAY_MS;
 const APP_SHELL_URL = "/index.html";
 const PAGE_TIMEOUT_MS = 3_000;
 
@@ -20,6 +24,19 @@ const deleteOldShells = async (): Promise<void> => {
   );
 };
 
+const isExpired = (image: Response): boolean => {
+  const loadedAt = Date.parse(image.headers.get("date") ?? "");
+  return Number.isNaN(loadedAt) || Date.now() - loadedAt > MAX_IMAGE_AGE_MS;
+};
+
+const deleteExpiredImages = async (): Promise<void> => {
+  const cache = await caches.open(IMAGE_CACHE);
+  for (const request of await cache.keys()) {
+    const image = await cache.match(request);
+    if (image && isExpired(image)) await cache.delete(request);
+  }
+};
+
 const trimImageCache = async (cache: Cache): Promise<void> => {
   const requests = await cache.keys();
   const oldest = requests.slice(0, Math.max(0, requests.length - MAX_CACHED_IMAGES));
@@ -29,9 +46,8 @@ const trimImageCache = async (cache: Cache): Promise<void> => {
 const respondWithImage = async (event: FetchEvent): Promise<Response> => {
   const cache = await caches.open(IMAGE_CACHE);
   const cached = await cache.match(event.request);
-  if (cached) return cached;
-  // Images allow CORS. Opaque responses would use far more of the storage quota.
-  const response = await fetch(event.request.url, { mode: "cors", credentials: "omit" });
+  if (cached && !isExpired(cached)) return cached;
+  const response = await fetch(event.request);
   if (response.ok) {
     event.waitUntil(
       cache.put(event.request, response.clone()).then(() => trimImageCache(cache)),
@@ -79,19 +95,23 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(deleteOldShells().then(() => self.clients.claim()));
+  event.waitUntil(
+    Promise.all([deleteOldShells(), deleteExpiredImages()]).then(() =>
+      self.clients.claim(),
+    ),
+  );
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.hostname === IMAGE_HOST) {
+  if (url.origin !== location.origin || isServerOnlyPath(url.pathname)) return;
+  if (url.pathname.startsWith(IMAGE_PATH_PREFIX)) {
     event.respondWith(respondWithImage(event));
-  } else if (url.origin === location.origin && !isServerOnlyPath(url.pathname)) {
-    event.respondWith(
-      event.request.mode === "navigate"
-        ? respondWithPage(event.request)
-        : respondWithAsset(event.request),
-    );
+  } else if (event.request.mode === "navigate") {
+    event.waitUntil(deleteExpiredImages());
+    event.respondWith(respondWithPage(event.request));
+  } else {
+    event.respondWith(respondWithAsset(event.request));
   }
 });

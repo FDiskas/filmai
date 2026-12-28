@@ -1,8 +1,9 @@
 {
-  "name": "Filmai",
-  "short_name": "Filmai",
+  "name": "Film Picks",
+  "short_name": "Film Picks",
   "description": "Find films to watch where you live, and share your taste with your family.",
   "lang": "en",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

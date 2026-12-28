@@ -18,6 +18,16 @@ import {
 /** Older details are loaded again, because watch providers change often. */
 export const DETAILS_MAX_AGE_MS = 7 * DAY_MS;
 
+/** The TMDB terms forbid to keep their data for longer than 6 months. */
+export const TMDB_MAX_AGE_MS = 180 * DAY_MS;
+
+/** Tables with rows of a film, in the order in which they can be deleted. */
+const FILM_TABLES = [
+  { table: "tmdb_offers", idColumn: "film_id" },
+  { table: "watchmode_offers", idColumn: "film_id" },
+  { table: "films", idColumn: "id" },
+] as const;
+
 export interface FilmStore {
   readonly get: (id: number) => StoredFilm | null;
   readonly getInRegion: (id: number, region: string) => RegionalFilm | null;
@@ -29,6 +39,8 @@ export interface FilmStore {
   readonly saveTrailer: (id: number, youtubeId: string | null) => void;
   /** Only fills parts that are still missing. */
   readonly fillGaps: (id: number, gaps: FilmGaps) => void;
+  /** Deletes films whose TMDB data could not be updated within the allowed time. */
+  readonly deleteExpired: () => void;
 }
 
 const REGIONAL_FILMS = `
@@ -98,6 +110,15 @@ export const createFilmStore = (database: Database, now: Clock): FilmStore => {
        poster_url = COALESCE(poster_url, ?), gaps_checked_at = ? WHERE id = ?`,
   );
 
+  const expiredDeletions = FILM_TABLES.map(({ table, idColumn }) =>
+    database.query(
+      `DELETE FROM ${table} WHERE ${idColumn} IN (SELECT id FROM films WHERE details_at <= ?)`,
+    ),
+  );
+  const deleteExpired = database.transaction((cutoff: number) => {
+    for (const deletion of expiredDeletions) deletion.run(cutoff);
+  });
+
   const saveDetails = (details: FilmDetails, hasProviderData: boolean): void => {
     upsertDetails.run({
       ...toDetailParameters(details),
@@ -138,6 +159,9 @@ export const createFilmStore = (database: Database, now: Clock): FilmStore => {
     },
     fillGaps: (id, { overview, posterUrl }) => {
       updateGaps.run(overview, posterUrl, now(), id);
+    },
+    deleteExpired: () => {
+      deleteExpired(now() - TMDB_MAX_AGE_MS);
     },
   };
 };

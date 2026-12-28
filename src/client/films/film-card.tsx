@@ -3,6 +3,7 @@ import { StarIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { FILM_GRID_CLASS } from "@/components/page-states";
+import { WatchListIconButton } from "@/marks/watch-list-button";
 import { MissingPart } from "./missing-part.tsx";
 
 export const ImdbRating = ({ rating }: { readonly rating: number }) => (
@@ -18,47 +19,61 @@ export const ImdbRating = ({ rating }: { readonly rating: number }) => (
 
 const Poster = ({ film }: { readonly film: Film }) =>
   film.posterUrl === null ? (
-    <div className="flex aspect-2/3 flex-col items-center justify-center gap-3 rounded-lg bg-secondary p-3 text-center">
-      <Link href={`/film/${film.id}`} className="font-display text-lg font-semibold">
+    <div className="flex aspect-2/3 flex-col items-center justify-center gap-1 rounded-md bg-secondary p-2 text-center">
+      <span aria-hidden className="line-clamp-4 font-display font-semibold wrap-break-word">
         {film.title}
-      </Link>
-      <MissingPart filmId={film.id} part="poster" />
+      </span>
+      <MissingPart filmId={film.id} part="poster" className="relative z-10 text-xs" />
     </div>
   ) : (
-    <Link href={`/film/${film.id}`} aria-label={film.title} className="block">
-      <img
-        src={film.posterUrl}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        className="aspect-2/3 w-full rounded-lg bg-secondary object-cover transition-transform duration-200 hover:scale-[1.03]"
-      />
-    </Link>
+    <img
+      src={film.posterUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className="aspect-2/3 w-full rounded-md bg-secondary object-contain ring-foreground/70 transition-shadow duration-200 group-hover:ring-2"
+    />
   );
 
+/** The title link covers the whole card. Buttons lie above it with `relative z-10`. */
 export const FilmCard = ({
   film,
   note,
+  actions,
 }: {
   readonly film: Film;
   readonly note?: ReactNode;
+  readonly actions?: ReactNode;
 }) => (
-  <article className="min-w-0 space-y-2">
+  <article className="group relative flex h-full min-w-0 flex-col transition-transform duration-150 has-[a:active]:scale-[0.97]">
     <Poster film={film} />
-    <div className="space-y-0.5">
-      <h3 className="truncate font-sans text-sm font-medium" title={film.title}>
-        <Link href={`/film/${film.id}`}>{film.title}</Link>
-      </h3>
-      <p className="flex items-center justify-between text-sm text-muted-foreground">
-        <span className="tabular-nums">{getReleaseYear(film)}</span>
-        {film.imdbRating === null ? (
-          <MissingPart filmId={film.id} part="imdbRating" className="text-xs" />
-        ) : (
+    <h3 className="mt-1.5 truncate font-sans text-sm font-medium">
+      <Link
+        href={`/film/${film.id}`}
+        title={film.title}
+        className="outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring"
+      >
+        {film.title}
+      </Link>
+    </h3>
+    <div className="-mt-1.5 flex h-11 items-center gap-1.5 text-xs text-muted-foreground">
+      {film.imdbRating === null ? (
+        <MissingPart
+          filmId={film.id}
+          part="imdbRating"
+          shortLabel="No rating"
+          className="relative z-10 text-xs"
+        />
+      ) : (
+        <>
           <ImdbRating rating={film.imdbRating} />
-        )}
-      </p>
-      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {getReleaseYear(film)}
+        </>
+      )}
+      <WatchListIconButton film={film} className="relative z-10 -mr-3 ml-auto" />
     </div>
+    {note && <p className="line-clamp-2 text-xs text-muted-foreground">{note}</p>}
+    {actions && <div className="relative z-10 mt-auto pt-2">{actions}</div>}
   </article>
 );
 
@@ -68,34 +83,4 @@ export const FilmGrid = ({ films }: { readonly films: readonly Film[] }) => (
       <FilmCard key={film.id} film={film} />
     ))}
   </div>
-);
-
-export const FilmRow = ({
-  title,
-  films,
-  onShowAll,
-}: {
-  readonly title: string;
-  readonly films: readonly Film[];
-  readonly onShowAll: () => void;
-}) => (
-  <section className="space-y-3">
-    <div className="flex items-baseline justify-between">
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <button
-        type="button"
-        onClick={onShowAll}
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        Show all<span className="sr-only"> {title} films</span>
-      </button>
-    </div>
-    <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-3 sm:-mx-6 sm:px-6">
-      {films.map((film) => (
-        <div key={film.id} className="w-32 shrink-0 snap-start scroll-ml-4 sm:w-40">
-          <FilmCard film={film} />
-        </div>
-      ))}
-    </div>
-  </section>
 );

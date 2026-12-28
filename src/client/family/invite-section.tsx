@@ -1,6 +1,7 @@
 import type { Mnemonic } from "@evolu/common";
 import { useState } from "react";
 import { CopyButton } from "@/components/copy-button";
+import { Panel } from "@/components/page-states";
 import { QrCode } from "@/components/qr-code";
 import { Button } from "@/components/ui/button";
 import type { FamilyRole } from "@/evolu/schema";
@@ -22,11 +23,10 @@ export const InviteSection = ({
     );
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Invite a member</h2>
-      <p className="max-w-prose text-muted-foreground">
+    <Panel title="Invite a member">
+      <p className="max-w-prose text-sm text-muted-foreground">
         Each link works for one person. Send it only to that person, because it gives
-        access to the workspace.
+        access to the family.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => invite("editor")}>Invite to edit</Button>
@@ -40,6 +40,6 @@ export const InviteSection = ({
           <CopyButton text={link} label="Copy invite link" />
         </div>
       )}
-    </section>
+    </Panel>
   );
 };

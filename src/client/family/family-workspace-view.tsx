@@ -1,4 +1,4 @@
-import { PageHeading } from "@/components/page-states";
+import { PageHeading, Panel } from "@/components/page-states";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -82,14 +82,14 @@ const MemberActions = ({
       )}
       {canRemoveMember(self, member) && (
         <ConfirmButton
-          variant="ghost"
+          variant="destructiveOutline"
           size="sm"
           title={`Remove ${member.name} from the family?`}
           description={
             <>
               This deletes the family profile of {member.name} and all marks that they
               shared. Their personal marks are not affected.
-              {member.isOwner && " You become the owner of the workspace."}
+              {member.isOwner && " You become the owner of the family."}
             </>
           }
           confirmLabel="Remove"
@@ -105,12 +105,11 @@ const MemberActions = ({
 export const FamilyWorkspaceView = ({ workspace, connection }: Props) => {
   const { self, members, name } = workspace;
   return (
-    <div className="max-w-3xl space-y-10">
+    <div className="max-w-3xl space-y-4">
       <PageHeading title={name}>
         Members see the marks that you share on a film page.
       </PageHeading>
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Members</h2>
+      <Panel title="Members">
         <ul className="divide-y">
           {members.map((member) => (
             <li
@@ -129,21 +128,21 @@ export const FamilyWorkspaceView = ({ workspace, connection }: Props) => {
             </li>
           ))}
         </ul>
-      </section>
+      </Panel>
       {canManageMembers(self) && <InviteSection connection={connection} />}
       {canLeave(self, members) ? (
         <ConfirmButton
-          variant="outline"
+          variant="destructiveOutline"
           title={`Leave ${name}?`}
           description="This deletes your family profile and the marks that you shared. Your personal marks stay."
           confirmLabel="Leave"
           onConfirm={() => void leaveFamily(connection, self)}
         >
-          Leave workspace
+          Leave family
         </ConfirmButton>
       ) : (
         <p className="text-sm text-muted-foreground">
-          To leave the workspace, first make another member the owner.
+          To leave the family, first make another member the owner.
         </p>
       )}
     </div>

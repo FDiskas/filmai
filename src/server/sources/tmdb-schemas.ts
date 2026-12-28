@@ -65,6 +65,8 @@ export const TmdbMoviePage = z.object({
   results: z.array(
     z.object({
       id: z.number().int(),
+      title: z.string().default(""),
+      original_title: z.string().default(""),
       genre_ids: z.array(z.number().int()).default([]),
     }),
   ),

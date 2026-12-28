@@ -1,5 +1,6 @@
 import { NonEmptyTrimmedString100 } from "@evolu/common";
-import { type SubmitEvent, useId } from "react";
+import { type SubmitEvent, useId, useState } from "react";
+import { FieldError } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,24 +16,43 @@ export const CreateFamilyForm = ({
   readonly onCreated: () => void;
 }) => {
   const inputId = useId();
+  const errorId = useId();
   const evolu = useEvolu();
-  const { name } = useProfile();
+  const { name: memberName } = useProfile();
+  const [familyName, setFamilyName] = useState("");
+  const [isTouched, setIsTouched] = useState(false);
+  const isValid = NonEmptyTrimmedString100.is(familyName.trim());
+  const hasError = isTouched && !isValid;
 
   const create = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const familyName = String(new FormData(event.currentTarget).get("name")).trim();
-    if (!NonEmptyTrimmedString100.is(familyName)) return;
-    createFamily(evolu, { family: familyName, member: name });
+    if (!isValid) return;
+    createFamily(evolu, { family: familyName.trim(), member: memberName });
     onCreated();
   };
 
   return (
-    <form onSubmit={create} className="space-y-3">
-      <Label htmlFor={inputId}>Workspace name</Label>
-      <div className="flex gap-2">
-        <Input id={inputId} name="name" required maxLength={MAX_NAME_LENGTH} />
-        <Button type="submit">Create workspace</Button>
+    <form onSubmit={create} noValidate className="space-y-2">
+      <Label htmlFor={inputId}>Name of the family</Label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input
+          id={inputId}
+          value={familyName}
+          maxLength={MAX_NAME_LENGTH}
+          placeholder="For example, Home"
+          aria-invalid={hasError}
+          aria-describedby={hasError ? errorId : undefined}
+          onChange={({ target }) => {
+            setFamilyName(target.value);
+            setIsTouched(true);
+          }}
+          onBlur={() => setIsTouched(true)}
+        />
+        <Button type="submit" disabled={!isValid}>
+          Create family
+        </Button>
       </div>
+      {hasError && <FieldError id={errorId}>Enter a name to create the family.</FieldError>}
     </form>
   );
 };

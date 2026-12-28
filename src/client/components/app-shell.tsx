@@ -1,4 +1,5 @@
 import {
+  ArrowLeftIcon,
   ClapperboardIcon,
   HistoryIcon,
   ListIcon,
@@ -11,7 +12,10 @@ import { type ReactNode, type SubmitEvent, useEffect } from "react";
 import { Link, useLocation, useSearchParams } from "wouter";
 import { cn } from "cn";
 import { useCatalogStatus } from "@/films/catalog";
+import { APP_NAME } from "@/lib/app-name";
+import { Button } from "./ui/button.tsx";
 import { Attribution } from "./attribution.tsx";
+import { OfflineNotice } from "./offline-notice.tsx";
 import { Input } from "./ui/input.tsx";
 
 const NAVIGATION = [
@@ -34,11 +38,18 @@ const Navigation = ({ className }: { readonly className: string }) => {
             href={path}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex flex-col items-center gap-1 rounded-md px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:flex-row md:text-sm",
+              "group flex min-h-14 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground md:min-h-11 md:flex-none md:px-3 md:text-sm",
               isActive && "text-primary hover:text-primary",
             )}
           >
-            <Icon className="size-5 md:hidden" aria-hidden />
+            <span
+              className={cn(
+                "grid h-7 w-12 place-items-center rounded-full transition-colors group-active:bg-accent md:hidden",
+                isActive && "bg-primary/15",
+              )}
+            >
+              <Icon className="size-5" aria-hidden />
+            </span>
             {label}
           </Link>
         );
@@ -71,7 +82,7 @@ const SearchForm = () => {
         defaultValue={query}
         aria-label="Search films by title"
         placeholder="Search by title"
-        className="bg-secondary pl-9"
+        className="rounded-full border-transparent bg-secondary pl-9"
       />
     </form>
   );
@@ -96,21 +107,43 @@ const CatalogNotice = () => {
   );
 };
 
-export const AppShell = ({ children }: { readonly children: ReactNode }) => {
-  const [location] = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location]);
-
+/** An installed app has no back button of the browser. */
+const BackButton = () => {
+  const [location, navigate] = useLocation();
+  if (!location.startsWith("/film/")) return null;
+  const goBack = (): void => {
+    if (history.length > 1) history.back();
+    else navigate("/");
+  };
   return (
-    <div className="flex min-h-dvh flex-col pb-20 md:pb-0">
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
+    <Button variant="ghost" size="icon" aria-label="Back" onClick={goBack} className="-ml-3">
+      <ArrowLeftIcon className="size-5" aria-hidden />
+    </Button>
+  );
+};
+
+/** A new page starts at the top. The back button keeps the position, which the browser restores. */
+const useScrollToTopOnNavigation = (): void => {
+  useEffect(() => {
+    const scrollToTop = (): void => window.scrollTo(0, 0);
+    // The router sends this event for new pages, but not for the back button or a changed filter.
+    window.addEventListener("pushState", scrollToTop);
+    return () => window.removeEventListener("pushState", scrollToTop);
+  }, []);
+};
+
+export const AppShell = ({ children }: { readonly children: ReactNode }) => {
+  useScrollToTopOnNavigation();
+  return (
+    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <header className="sticky top-0 z-40 bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
+          <BackButton />
           <Link
             href="/"
-            className="font-display text-2xl font-extrabold tracking-tight text-primary"
+            className="flex min-h-11 items-center font-display text-xl font-extrabold tracking-tight whitespace-nowrap text-primary sm:text-2xl"
           >
-            filmai
+            {APP_NAME}
           </Link>
           <Navigation className="hidden items-center md:flex" />
           <div className="flex flex-1 justify-end">
@@ -119,18 +152,19 @@ export const AppShell = ({ children }: { readonly children: ReactNode }) => {
           <Link
             href="/settings"
             aria-label="Settings"
-            className="rounded-md p-2 text-muted-foreground hover:text-foreground"
+            className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
           >
             <SettingsIcon className="size-5" aria-hidden />
           </Link>
         </div>
       </header>
+      <OfflineNotice />
       <CatalogNotice />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 sm:px-6">
         {children}
       </main>
       <Attribution />
-      <Navigation className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" />
+      <Navigation className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden" />
     </div>
   );
 };

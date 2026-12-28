@@ -1,4 +1,5 @@
 import { type Film, getReleaseYear } from "@shared/film";
+import { isTitleMatch } from "@shared/title-search";
 
 export interface FilmFilter {
   readonly minImdbRating: number | null;
@@ -48,19 +49,7 @@ export const filterFilms = (
   return films.filter((film) => rules.every((matches) => matches(film)));
 };
 
-const normalizeTitle = (text: string): string =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
-
 export const findFilmsByTitle = (
   films: readonly Film[],
   query: string,
-): Film[] => {
-  const normalizedQuery = normalizeTitle(query.trim());
-  if (normalizedQuery === "") return [];
-  return films.filter((film) =>
-    normalizeTitle(film.title).includes(normalizedQuery),
-  );
-};
+): Film[] => films.filter(({ title }) => isTitleMatch(title, query));

@@ -11,6 +11,7 @@ export const WatchmodeSources = z.array(
     type: z.string(),
     region: z.string().nullish(),
     web_url: z.string().nullish(),
+    price: z.number().nullish(),
   }),
 );
 export type WatchmodeSources = z.infer<typeof WatchmodeSources>;
@@ -37,10 +38,16 @@ export const mapWatchmodeSources = (
   const offers: Record<string, WatchmodeOffer[]> = Object.fromEntries(
     regions.map((region) => [region, []]),
   );
-  for (const { name, type, region, web_url: url } of sources) {
+  for (const { name, type, region, web_url: url, price } of sources) {
     const offerType = OFFER_TYPES[type];
     if (!offerType || !region || !url || !isWebUrl(url)) continue;
-    offers[region]?.push({ name, type: offerType, url });
+    offers[region]?.push({
+      name,
+      type: offerType,
+      url,
+      // Watchmode sends 0 when it does not know the price.
+      price: price || null,
+    });
   }
   return offers;
 };

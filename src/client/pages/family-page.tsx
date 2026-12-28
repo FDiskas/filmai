@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
-import { EmptyState, PageHeading } from "@/components/page-states";
+import { EmptyState, PageHeading, Panel } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { useEvolu } from "@/evolu/app";
 import { CreateFamilyForm } from "@/family/create-family-form";
 import { requestToJoin } from "@/family/family-actions";
 import { useFamily } from "@/family/family-context";
 import { FamilyWorkspaceView } from "@/family/family-workspace-view";
+import { JoinFamilyForm } from "@/family/join-family-form";
+import { APP_NAME } from "@/lib/app-name";
 import { clearLinkSecret, type Invite, parseInviteLink } from "@/lib/share-links";
 import { useProfile } from "@/profile/profile";
 
@@ -22,9 +24,9 @@ const JoinFamily = ({
   const { name } = useProfile();
   return (
     <EmptyState
-      title="Join a family workspace"
+      title="Join a family"
       action={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button
             onClick={() => {
               requestToJoin(evolu, invite);
@@ -45,6 +47,24 @@ const JoinFamily = ({
   );
 };
 
+const SHARING_RULES = [
+  "The owner invites each member with a link or a QR code.",
+  "On a film page, members mark a film for the family. Everybody in the family sees it.",
+  "The family gets shared lists and shared recommendations from these marks.",
+  "The owner decides who can edit and who can only view.",
+  "Your personal marks stay private.",
+] as const;
+
+const HowSharingWorks = () => (
+  <Panel title="How sharing works">
+    <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+      {SHARING_RULES.map((rule) => (
+        <li key={rule}>{rule}</li>
+      ))}
+    </ul>
+  </Panel>
+);
+
 export const FamilyPage = () => {
   const [, navigate] = useLocation();
   const family = useFamily();
@@ -62,10 +82,11 @@ export const FamilyPage = () => {
   if (invite && family.type === "active") {
     return (
       <EmptyState
-        title="You already have a family workspace"
-        action={<Button onClick={closeInvite}>Open my workspace</Button>}
+        title="You already have a family"
+        action={<Button onClick={closeInvite}>Open my family</Button>}
       >
-        Leave the workspace {family.workspace.name} first. Then open the invite again.
+        You can be in one family at a time. Leave {family.workspace.name} first, then open
+        the invite again.
       </EmptyState>
     );
   }
@@ -73,15 +94,21 @@ export const FamilyPage = () => {
   switch (family.type) {
     case "none":
       return (
-        <div className="max-w-xl space-y-6">
+        <div className="max-w-2xl space-y-4">
           <PageHeading title="Family">
-            Share what you watched, liked, and want to watch. Your personal marks stay
-            private.
+            A family is a private group that shares films. You decide for each film what
+            you share.
           </PageHeading>
-          <CreateFamilyForm onCreated={() => toast.success("The workspace is ready.")} />
-          <p className="text-sm text-muted-foreground">
-            To join a workspace that already exists, ask its owner for an invite link.
-          </p>
+          <Panel title="Create a family">
+            <CreateFamilyForm onCreated={() => toast.success("The family is ready.")} />
+          </Panel>
+          <Panel title="Join a family">
+            <p className="text-sm text-muted-foreground">
+              Ask the owner of the family for an invite link. Open it, or paste it here.
+            </p>
+            <JoinFamilyForm onInvite={setInvite} />
+          </Panel>
+          <HowSharingWorks />
         </div>
       );
     case "active":
@@ -94,7 +121,7 @@ export const FamilyPage = () => {
     default:
       return (
         <EmptyState title="Waiting for the family data">
-          Filmai loads the workspace as soon as this device is online.
+          {APP_NAME} loads the family as soon as this device is online.
         </EmptyState>
       );
   }

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { createRouterClient } from "@orpc/server";
-import { decodeVector } from "@shared/vector.ts";
 import { createApp } from "./app.ts";
 import { parseConfig } from "./config.ts";
 import { openMemoryDatabase } from "./db/database.ts";
@@ -11,7 +10,6 @@ import {
   createFakeTransport,
   createRatingsResponse,
   createTmdbMovie,
-  fakeEmbedder,
   type FakeRoute,
   TEST_NOW,
 } from "./testing/fakes.ts";
@@ -56,7 +54,6 @@ const createTestApp = (
   const { router, scheduler } = createApp({
     config: parseConfig(environment),
     database: openMemoryDatabase(),
-    embedder: fakeEmbedder,
     transport,
     logger: silentLogger,
     now: () => TEST_NOW,
@@ -68,7 +65,7 @@ const createTestApp = (
 };
 
 describe("import", () => {
-  test("adds matching films with rating, trailer, section and vector", async () => {
+  test("adds matching films with rating, trailer and section", async () => {
     const { client, scheduler } = createTestApp();
     await scheduler.runDueJobs();
     const { films } = await client.catalog.list({ region: "LT" });
@@ -78,8 +75,6 @@ describe("import", () => {
     ]);
     expect(films[0]).toMatchObject({ imdbRating: 7.4, trailerYoutubeId: "abc" });
 
-    const { vectors } = await client.catalog.vectors();
-    expect(decodeVector(vectors["1"] ?? "")[1]).toBeCloseTo(0.8, 2);
     expect(await client.catalog.status()).toMatchObject({
       filmCount: 2,
       lastImportError: null,
@@ -102,12 +97,42 @@ describe("import", () => {
 });
 
 describe("films", () => {
-  test("search drops short films, documentaries and failed films, and counts unavailable ones", async () => {
+  test("search drops short films, documentaries and failed films, and separates unavailable ones", async () => {
     const { client } = createTestApp();
     const result = await client.films.search({ query: "matrix", region: "LT" });
     expect(result.films.map(({ id, section }) => [id, section])).toEqual([[1, "cached"]]);
-    expect(result.unavailableCount).toBe(1);
+    expect(result.unavailableFilms.map(({ id }) => id)).toEqual([5]);
     expect((await client.catalog.status()).filmCount).toBe(0);
+  });
+
+  test("search drops films whose titles do not contain the searched word", async () => {
+    const { client } = createTestApp({
+      "/search/movie": () =>
+        Response.json({
+          total_pages: 1,
+          results: [
+            { id: 1, title: "Dune", original_title: "Dune" },
+            { id: 2, title: "Anatomy of a Fall", original_title: "Anatomie d'une chute" },
+          ],
+        }),
+    });
+    const { films } = await client.films.search({ query: "Dune", region: "LT" });
+    expect(films.map(({ id }) => id)).toEqual([1]);
+  });
+
+  test("a search by a translated title keeps the films that TMDB found", async () => {
+    const { client } = createTestApp({
+      "/search/movie": () =>
+        Response.json({
+          total_pages: 1,
+          results: [
+            { id: 1, title: "Dune", original_title: "Dune" },
+            { id: 2, title: "Koparan Brothers", original_title: "Koparan Kardeşler" },
+          ],
+        }),
+    });
+    const { films } = await client.films.search({ query: "Kopa", region: "LT" });
+    expect(films.map(({ id }) => id)).toEqual([1, 2]);
   });
 
   test("getMany leaves out films that fail", async () => {

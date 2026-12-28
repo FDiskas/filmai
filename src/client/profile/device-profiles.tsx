@@ -1,6 +1,7 @@
 import type { AppOwnerEntry } from "@evolu/common/local-first";
 import { toast } from "sonner";
 import { ConfirmButton } from "@/components/confirm-button";
+import { Panel } from "@/components/page-states";
 import { Button } from "@/components/ui/button";
 import { useAppOwners, useEvolu, useEvoluApp } from "@/evolu/app";
 
@@ -21,11 +22,10 @@ export const DeviceProfiles = () => {
   };
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Profiles on this device</h2>
+    <Panel title="Profiles on this device">
       <ul className="divide-y">
         {profiles.map((profile) => (
-          <li key={profile.id} className="flex items-center justify-between gap-3 py-3">
+          <li key={profile.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <span>
               {getLabel(profile)}
               {profile.id === appOwner.id && " (open now)"}
@@ -36,7 +36,7 @@ export const DeviceProfiles = () => {
                   Open
                 </Button>
                 <ConfirmButton
-                  variant="ghost"
+                  variant="destructiveOutline"
                   size="sm"
                   title="Remove this profile from the device?"
                   description="Without its recovery phrase or file, you cannot open this profile again."
@@ -50,6 +50,6 @@ export const DeviceProfiles = () => {
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 };

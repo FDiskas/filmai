@@ -9,7 +9,6 @@ const WATCHMODE_REFRESH_MS = 26 * DAY_MS;
 
 /** Ids of catalog films that need work, the newest films first. */
 export interface MaintenanceQueries {
-  readonly listCatalogIds: () => number[];
   readonly listStaleDetails: () => number[];
   readonly listWithoutTrailer: () => number[];
   readonly listWithGaps: () => number[];
@@ -29,7 +28,6 @@ export const createMaintenanceQueries = (
       query.all({ checkedBefore: now() - maxAgeMs }).map(({ id }) => id);
   };
 
-  const listAll = createIdQuery("$checkedBefore IS NOT NULL");
   const listStaleDetails = createIdQuery("details_at <= $checkedBefore");
   const listWithoutTrailer = createIdQuery(
     `trailer_youtube_id IS NULL
@@ -45,7 +43,6 @@ export const createMaintenanceQueries = (
   );
 
   return {
-    listCatalogIds: () => listAll(0),
     listStaleDetails: () => listStaleDetails(DETAILS_MAX_AGE_MS),
     listWithoutTrailer: () => listWithoutTrailer(TRAILER_RETRY_MS),
     listWithGaps: () => listWithGaps(GAPS_RETRY_MS),

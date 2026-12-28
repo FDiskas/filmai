@@ -1,25 +1,51 @@
 import {
   BookmarkIcon,
+  CheckIcon,
   EyeIcon,
   type LucideIcon,
-  MinusIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Opinion } from "@/evolu/schema";
-import type { MarkChange, MarkState } from "./mark.ts";
+import { confirmMarkChange } from "./confirm-mark.ts";
+import { EMPTY_MARK, type MarkChange, type MarkState } from "./mark.ts";
 
-const OPINIONS: readonly { value: Opinion; label: string; icon: LucideIcon }[] =
-  [
-    { value: "liked", label: "Liked", icon: ThumbsUpIcon },
-    { value: "neutral", label: "Neutral", icon: MinusIcon },
-    { value: "disliked", label: "Disliked", icon: ThumbsDownIcon },
-  ];
+interface MarkOption {
+  readonly label: string;
+  readonly icon: LucideIcon;
+  readonly isSelected: (mark: MarkState) => boolean;
+  readonly toggle: (mark: MarkState) => MarkChange;
+}
 
-// Neutral is the default state, so it must not look like a choice that the user made.
-const NEUTRAL_CLASS =
-  "aria-checked:bg-accent aria-checked:text-foreground aria-checked:hover:bg-accent";
+/** A second tap on the same opinion takes it back. */
+const createOpinionOption = (
+  opinion: Opinion,
+  look: Pick<MarkOption, "label" | "icon">,
+): MarkOption => ({
+  ...look,
+  isSelected: (mark) => mark.opinion === opinion,
+  toggle: (mark) => ({
+    opinion: mark.opinion === opinion ? EMPTY_MARK.opinion : opinion,
+  }),
+});
+
+const MARK_OPTIONS: readonly MarkOption[] = [
+  {
+    label: "Watch list",
+    icon: BookmarkIcon,
+    isSelected: ({ isOnWatchList }) => isOnWatchList,
+    toggle: ({ isOnWatchList }) => ({ isOnWatchList: !isOnWatchList }),
+  },
+  {
+    label: "Watched",
+    icon: EyeIcon,
+    isSelected: ({ isWatched }) => isWatched,
+    toggle: ({ isWatched }) => ({ isWatched: !isWatched }),
+  },
+  createOpinionOption("liked", { label: "Like", icon: ThumbsUpIcon }),
+  createOpinionOption("disliked", { label: "Dislike", icon: ThumbsDownIcon }),
+];
 
 export const MarkControls = ({
   label,
@@ -30,37 +56,27 @@ export const MarkControls = ({
   readonly mark: MarkState;
   readonly onChange: (change: MarkChange) => void;
 }) => (
-  <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
-    <Button
-      variant={mark.isWatched ? "default" : "secondary"}
-      aria-pressed={mark.isWatched}
-      onClick={() => onChange({ isWatched: !mark.isWatched })}
-    >
-      <EyeIcon aria-hidden />
-      Watched
-    </Button>
-    <Button
-      variant={mark.isOnWatchList ? "default" : "secondary"}
-      aria-pressed={mark.isOnWatchList}
-      onClick={() => onChange({ isOnWatchList: !mark.isOnWatchList })}
-    >
-      <BookmarkIcon aria-hidden />
-      Watch list
-    </Button>
-    <div role="radiogroup" aria-label="Opinion" className="flex rounded-md bg-secondary">
-      {OPINIONS.map(({ value, label: opinionLabel, icon: Icon }) => (
+  <div role="group" aria-label={label} className="grid max-w-md grid-cols-4 gap-2">
+    {MARK_OPTIONS.map(({ label: optionLabel, icon: Icon, isSelected, toggle }) => {
+      const isPressed = isSelected(mark);
+      // A selected mark differs in color and icon, so it does not depend on color alone.
+      const ShownIcon = isPressed ? CheckIcon : Icon;
+      return (
         <Button
-          key={value}
-          role="radio"
-          aria-checked={mark.opinion === value}
-          variant={mark.opinion === value ? "default" : "ghost"}
-          className={value === "neutral" ? NEUTRAL_CLASS : undefined}
-          onClick={() => onChange({ opinion: value })}
+          key={optionLabel}
+          variant={isPressed ? "default" : "secondary"}
+          aria-pressed={isPressed}
+          onClick={() => {
+            const change = toggle(mark);
+            onChange(change);
+            confirmMarkChange(change);
+          }}
+          className="h-14 flex-col gap-1 px-1 text-xs"
         >
-          <Icon aria-hidden />
-          {opinionLabel}
+          <ShownIcon aria-hidden strokeWidth={isPressed ? 3 : 2} className="size-5" />
+          {optionLabel}
         </Button>
-      ))}
-    </div>
+      );
+    })}
   </div>
 );

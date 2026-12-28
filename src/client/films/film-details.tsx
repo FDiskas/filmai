@@ -12,22 +12,27 @@ const formatRuntime = (minutes: number): string => {
   return hours === 0 ? `${rest} min` : `${hours} h ${rest} min`;
 };
 
+const votesFormat = new Intl.NumberFormat("en", { notation: "compact" });
+
 const dateFormat = new Intl.DateTimeFormat("en", {
-  dateStyle: "long",
+  dateStyle: "medium",
   timeZone: "UTC",
 });
 
 export const FilmFacts = ({ film }: { readonly film: Film }) => (
-  <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
+  <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
     <li>
       {film.imdbRating === null ? (
         <MissingPart filmId={film.id} part="imdbRating" />
       ) : (
-        <span className="inline-flex items-baseline gap-2">
+        <span className="inline-flex items-center gap-1.5">
           <ImdbRating rating={film.imdbRating} />
           {film.imdbVotes !== null && (
-            <span className="text-sm text-muted-foreground">
-              {film.imdbVotes.toLocaleString("en")} IMDb votes
+            <span
+              className="text-muted-foreground"
+              title={`${film.imdbVotes.toLocaleString("en")} IMDb votes`}
+            >
+              {votesFormat.format(film.imdbVotes)} votes
             </span>
           )}
         </span>
@@ -39,7 +44,7 @@ export const FilmFacts = ({ film }: { readonly film: Film }) => (
       ) : (
         <span
           title="Age rating"
-          className="rounded-sm border border-foreground/40 px-1.5 py-0.5 text-sm"
+          className="rounded-sm border border-foreground/40 px-1.5 text-xs leading-5"
         >
           {film.ageRating}
         </span>
@@ -66,14 +71,16 @@ export const FilmGenres = ({ film }: { readonly film: Film }) =>
   film.genreIds.length === 0 ? (
     <MissingPart filmId={film.id} part="genres" />
   ) : (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="-my-1 flex flex-wrap gap-x-2">
       {film.genreIds.map((id) => (
         <li key={id}>
           <Link
             href={`/?genre=${id}`}
-            className="rounded-full bg-secondary px-3 py-1 text-sm hover:bg-accent"
+            className="group flex min-h-11 items-center"
           >
-            {getGenreName(id)}
+            <span className="rounded-full bg-secondary px-3 py-1 text-sm transition-colors group-hover:bg-accent">
+              {getGenreName(id)}
+            </span>
           </Link>
         </li>
       ))}
@@ -81,20 +88,21 @@ export const FilmGenres = ({ film }: { readonly film: Film }) =>
   );
 
 export const FilmCast = ({ film }: { readonly film: Film }) => (
-  <section className="space-y-3">
-    <h2 className="text-xl font-semibold">Cast</h2>
+  <section className="space-y-1">
+    <h2 className="text-lg font-semibold">Cast</h2>
     {film.cast.length === 0 ? (
       <MissingPart filmId={film.id} part="cast" />
     ) : (
-      <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-3 lg:grid-cols-4">
         {film.cast.map(({ id, name, character }) => (
           <li key={id} className="min-w-0">
-            <Link href={`/?actor=${id}`} className="font-medium hover:underline">
-              {name}
+            <Link
+              href={`/?actor=${id}`}
+              className="group flex min-h-12 flex-col justify-center py-1 text-sm leading-snug"
+            >
+              <span className="font-medium group-hover:underline">{name}</span>
+              {character && <span className="text-xs text-muted-foreground">{character}</span>}
             </Link>
-            {character && (
-              <p className="truncate text-sm text-muted-foreground">{character}</p>
-            )}
           </li>
         ))}
       </ul>
@@ -104,7 +112,7 @@ export const FilmCast = ({ film }: { readonly film: Film }) => (
 
 export const FilmTrailer = ({ film }: { readonly film: Film }) => (
   <section className="space-y-3">
-    <h2 className="text-xl font-semibold">Trailer</h2>
+    <h2 className="text-lg font-semibold">Trailer</h2>
     {film.trailerYoutubeId === null ? (
       <MissingPart filmId={film.id} part="trailer" />
     ) : (
