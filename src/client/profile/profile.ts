@@ -3,8 +3,7 @@ import { DEFAULT_REGION, RegionCode } from "@shared/film";
 import { useCallback } from "react";
 import { createQuery, useEvolu, useQuery } from "@/evolu/app";
 import { PROFILE_ID } from "@/evolu/schema";
-
-const DEFAULT_NAME = "Me";
+import { DEFAULT_NAME } from "./default-name.ts";
 
 const profileQuery = createQuery((db) =>
   db

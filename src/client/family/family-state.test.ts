@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { createIdFromString } from "@evolu/common";
 import { createFamilyMemberId, FamilyInviteId } from "@/evolu/schema";
 import { type FamilySnapshot, resolveFamilyState } from "./family-state.ts";
-import { canLeave, canManageMembers, canRemoveMember } from "./permissions.ts";
+import {
+  canLeave,
+  canManageMembers,
+  canRemoveMember,
+  canRenameFamily,
+} from "./permissions.ts";
 
 const ANNA = createFamilyMemberId("anna");
 const BEN = createFamilyMemberId("ben");
@@ -30,6 +35,17 @@ describe("resolveFamilyState", () => {
       { id: ANNA, name: "Anna", role: "editor", isOwner: true },
       { id: BEN, name: "Ben", role: "readonly", isOwner: false },
     ]);
+  });
+
+  test("only the own default name stays visible", () => {
+    const members = [
+      { ...ben, name: "Me" },
+      { ...anna, name: "Me" },
+    ];
+    const state = resolveFamilyState(snapshot({ members }));
+    expect(
+      state.type === "active" && state.workspace.members.map(({ name }) => name),
+    ).toEqual(["Me", "Unnamed member"]);
   });
 
   test("waits until the own member row arrives", () => {
@@ -86,6 +102,10 @@ describe("permissions", () => {
 
   test("only the owner manages members", () => {
     expect([owner, editor, reader].map(canManageMembers)).toEqual([true, false, false]);
+  });
+
+  test("only the owner renames the family", () => {
+    expect([owner, editor, reader].map(canRenameFamily)).toEqual([true, false, false]);
   });
 
   test("the owner can leave only as the last member", () => {

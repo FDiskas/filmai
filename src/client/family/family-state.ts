@@ -3,6 +3,9 @@ import type {
   FamilyMemberId,
   FamilyRole,
 } from "@/evolu/schema";
+import { DEFAULT_NAME } from "@/profile/default-name";
+
+export const UNNAMED_MEMBER = "Unnamed member";
 
 export interface FamilyMember {
   readonly id: FamilyMemberId;
@@ -68,14 +71,24 @@ const resolveInvite = (
   return invite.usedByMemberId === selfId ? null : { type: "inviteUsed" };
 };
 
-const toMembers = ({ family, members }: FamilySnapshot): FamilyMember[] =>
+/** The default name means "me" only on the devices of that member. */
+const getDisplayName = (
+  { id, name }: MemberRow,
+  selfId: FamilyMemberId,
+): string => {
+  if (name === null) return UNNAMED_MEMBER;
+  return name === DEFAULT_NAME && id !== selfId ? UNNAMED_MEMBER : name;
+};
+
+const toMembers = ({ family, members, selfId }: FamilySnapshot): FamilyMember[] =>
   members
     .filter(({ isDeleted }) => isDeleted !== 1)
-    .map(({ id, name, role }) => {
+    .map((row) => {
+      const { id, role } = row;
       const isOwner = id === family?.ownerMemberId;
       return {
         id,
-        name: name ?? "Unknown",
+        name: getDisplayName(row, selfId),
         role: isOwner ? "editor" : (role ?? "readonly"),
         isOwner,
       } satisfies FamilyMember;

@@ -8,18 +8,20 @@ import { Button } from "@/components/ui/button";
 import type { FamilyRole } from "@/evolu/schema";
 import { createInviteLink } from "@/lib/invite-link";
 import { createInvite, type FamilyConnection } from "./family-actions.ts";
+import { RolePicker } from "./role-picker.tsx";
 
 export const InviteSection = ({
   connection,
 }: {
   readonly connection: FamilyConnection & { readonly mnemonic: Mnemonic };
 }) => {
+  const [role, setRole] = useState<FamilyRole>("editor");
   const [link, setLink] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const invite = async (role: FamilyRole): Promise<void> => {
+  const invite = async (): Promise<void> => {
     setIsLoading(true);
-    // An old link has another role, so it must not stay when the new one fails.
+    // The old link stays valid, but it must not look like the new one if that fails.
     setLink(null);
     try {
       setLink(
@@ -37,25 +39,32 @@ export const InviteSection = ({
 
   return (
     <Panel title="Invite a member">
+      <RolePicker
+        legend="What can the new member do?"
+        role={role}
+        isDisabled={isLoading}
+        onChange={(newRole) => {
+          setRole(newRole);
+          // The link that is shown gives the old role.
+          setLink(null);
+        }}
+      />
+      <Button
+        variant={link ? "secondary" : "default"}
+        disabled={isLoading}
+        onClick={() => void invite()}
+      >
+        {link ? "Create another link" : "Create invite link"}
+      </Button>
       <p className="max-w-prose text-sm text-muted-foreground">
-        Each link works for one person and for 24 hours. Send it only to that person,
-        because it gives access to the family. Our server keeps the family key in memory
-        until the person joins or the link expires.
+        A link lets one person join, and it expires after 24 hours. Our server keeps the key
+        of your family in memory until the person joins or the link expires.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={isLoading} onClick={() => void invite("editor")}>
-          Invite to edit
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={isLoading}
-          onClick={() => void invite("readonly")}
-        >
-          Invite to view only
-        </Button>
-      </div>
       {link && (
-        <div className="space-y-3">
+        <div className="space-y-3 border-t pt-4">
+          <p className="text-sm font-medium">
+            Send this link to one person, or let them scan the code.
+          </p>
           <QrCode text={link} label="QR code with the invite link" />
           <CopyButton text={link} label="Copy invite link" />
         </div>

@@ -8,6 +8,8 @@ export const canEditFamilyMarks = (self: FamilyMember): boolean =>
 
 export const canManageMembers = (self: FamilyMember): boolean => self.isOwner;
 
+export const canRenameFamily = (self: FamilyMember): boolean => self.isOwner;
+
 export const canRemoveMember = (
   self: FamilyMember,
   target: FamilyMember,

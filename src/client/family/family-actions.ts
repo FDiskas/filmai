@@ -109,6 +109,17 @@ export const acceptInvite = (
   evolu.update("familyAccess", { id: FAMILY_ACCESS_ID, pendingInviteId: null });
 };
 
+export const renameFamily = (
+  { evolu, owner }: FamilyConnection,
+  name: string,
+): void => {
+  evolu.update(
+    "family",
+    { id: FAMILY_ID, name: NonEmptyTrimmedString100.orThrow(name) },
+    { owner },
+  );
+};
+
 export const renameMember = (
   { evolu, owner }: FamilyConnection,
   memberId: FamilyMemberId,
