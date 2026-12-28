@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
-import { PAIRING_TTL_MS, type RecoveryPayload } from "@shared/pairing";
+import { PAIRING_TTL_MS, type RecoveryPayload } from "@shared/short-link";
 import { TEST_NOW } from "../testing/fakes.ts";
-import { createPairingStore, MAX_PAIRINGS } from "./pairing-store.ts";
+import { createPairingStore, MAX_PAIRINGS } from "./secret-store.ts";
 
 const PAYLOAD: RecoveryPayload = {
   type: "filmai-recovery",
@@ -27,7 +27,7 @@ const createFullStore = () => {
 test("an expired pairing is deleted from memory although nobody reads it", () => {
   const { store, codes } = createFullStore();
   jest.advanceTimersByTime(PAIRING_TTL_MS);
-  expect(codes.map((code) => store.take(code ?? "")).filter(Boolean)).toEqual([]);
+  expect(codes.map((code) => store.read(code ?? "")).filter(Boolean)).toEqual([]);
 });
 
 test("expired pairings make room for new ones", () => {

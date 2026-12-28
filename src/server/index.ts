@@ -4,7 +4,7 @@ import { getMissingApiKeys, parseConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
 import { createRequestHandler } from "./http/request-handler.ts";
 import { consoleLogger as logger } from "./logger.ts";
-import { createPairingStore } from "./pairing/pairing-store.ts";
+import { createInviteStore, createPairingStore } from "./secrets/secret-store.ts";
 import type { Transport } from "./sources/http-client.ts";
 import { SECOND_MS } from "./time.ts";
 
@@ -33,6 +33,7 @@ const server = Bun.serve({
   fetch: createRequestHandler({
     router,
     pairings: createPairingStore(Date.now),
+    invites: createInviteStore(Date.now),
     logger,
     clientDirectory: CLIENT_DIRECTORY,
     evoluRelayUrl: config.evoluRelayUrl,

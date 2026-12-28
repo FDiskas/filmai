@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { createIdFromString, testAppOwner } from "@evolu/common";
 import { FamilyInviteId } from "@/evolu/schema";
 import {
-  createInviteLink,
   createRecoveryFile,
   parseInviteLink,
   parsePastedInvite,
@@ -12,19 +11,18 @@ import {
   toRecoveryPayload,
 } from "./share-links.ts";
 
-Object.assign(globalThis, { location: { origin: "https://films.example" } });
-
 const { mnemonic } = testAppOwner;
 const recovery = { profileMnemonic: mnemonic, familyMnemonic: mnemonic };
-const getHash = (link: string): string => new URL(link).hash;
+const toHash = (key: string, payload: object): string =>
+  `#${key}=${encodeURIComponent(btoa(JSON.stringify(payload)))}`;
 
 const invite = {
   mnemonic,
   inviteId: FamilyInviteId.orThrow(createIdFromString("invite")),
 };
 
-test("an invite can be pasted together with other text", () => {
-  const message = `Join us: ${createInviteLink(invite)}\nSee you!`;
+test("a saved invite link can be pasted together with other text", () => {
+  const message = `Join us: https://films.example/family${toHash("join", invite)}\nSee you!`;
   expect(parsePastedInvite(message)).toEqual(invite);
 });
 
@@ -35,18 +33,13 @@ test.each(["", "hello", "https://films.example/family"])(
   },
 );
 
-test("an invite survives the link", () => {
-  expect(parseInviteLink(getHash(createInviteLink(invite)))).toEqual(invite);
-});
-
-test("the secret stays in the URL fragment", () => {
-  const { pathname, search } = new URL(createInviteLink(invite));
-  expect(pathname + search).toBe("/family");
+test("a saved invite link still works", () => {
+  expect(parseInviteLink(toHash("join", invite))).toEqual(invite);
 });
 
 test("a saved recovery link still works", () => {
-  const encoded = encodeURIComponent(btoa(JSON.stringify(toRecoveryPayload(recovery))));
-  expect(parseRecoveryLink(`#restore=${encoded}`)).toMatchObject(recovery);
+  const hash = toHash("restore", toRecoveryPayload(recovery));
+  expect(parseRecoveryLink(hash)).toMatchObject(recovery);
 });
 
 test("recovery data survives the file", async () => {

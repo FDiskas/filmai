@@ -1,5 +1,5 @@
 import { Mnemonic } from "@evolu/common";
-import { RecoveryPayload } from "@shared/pairing";
+import { RecoveryPayload } from "@shared/short-link";
 import { z } from "zod";
 import { FamilyInviteId } from "@/evolu/schema";
 import { APP_NAME } from "./app-name.ts";
@@ -33,10 +33,16 @@ export type RecoveryData = Pick<
   "profileMnemonic" | "familyMnemonic"
 >;
 
-// The secret goes into the URL fragment, because browsers never send fragments to a server.
-const createLink = (path: string, key: string, payload: object): string =>
-  `${location.origin}${path}#${key}=${encodeURIComponent(btoa(JSON.stringify(payload)))}`;
+const parseJson = <T>(text: string, schema: z.ZodType<T>): T | null => {
+  try {
+    const result = schema.safeParse(JSON.parse(text));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+};
 
+/** The app no longer creates links with a secret inside, but people can still have saved ones. */
 const parseLink = <T>(
   hash: string,
   key: string,
@@ -45,8 +51,7 @@ const parseLink = <T>(
   const encoded = new URLSearchParams(hash.replace(/^#/, "")).get(key);
   if (encoded === null) return null;
   try {
-    const result = schema.safeParse(JSON.parse(atob(encoded)));
-    return result.success ? result.data : null;
+    return parseJson(atob(encoded), schema);
   } catch {
     return null;
   }
@@ -56,8 +61,7 @@ const parseLink = <T>(
 export const clearLinkSecret = (): void =>
   history.replaceState(history.state, "", location.pathname + location.search);
 
-export const createInviteLink = (invite: Invite): string =>
-  createLink("/family", "join", invite);
+export const parseInvite = (text: string): Invite | null => parseJson(text, Invite);
 
 export const parseInviteLink = (hash: string): Invite | null =>
   parseLink(hash, "join", Invite);
@@ -66,7 +70,6 @@ export const parseInviteLink = (hash: string): Invite | null =>
 export const parsePastedInvite = (text: string): Invite | null =>
   parseInviteLink(/#join=[^\s"'<>]+/.exec(text)?.[0] ?? "");
 
-/** The app no longer creates these links, but people can still have a saved QR code. */
 export const parseRecoveryLink = (hash: string): RecoveryData | null =>
   parseLink(hash, "restore", RecoveryData);
 

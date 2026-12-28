@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { EmptyState, PageHeading, Panel } from "@/components/page-states";
@@ -10,14 +10,22 @@ import { useFamily } from "@/family/family-context";
 import { FamilyWorkspaceView } from "@/family/family-workspace-view";
 import { JoinFamilyForm } from "@/family/join-family-form";
 import { APP_NAME } from "@/lib/app-name";
-import { clearLinkSecret, type Invite, parseInviteLink } from "@/lib/share-links";
+import {
+  deleteUsedInvite,
+  hasInviteCode,
+  type LinkedInvite,
+  loadInvite,
+  takeInviteCode,
+} from "@/lib/invite-link";
+import { clearLinkSecret, parseInviteLink } from "@/lib/share-links";
+import { showError } from "@/lib/show-error";
 import { useProfile } from "@/profile/profile";
 
 const JoinFamily = ({
   invite,
   onDone,
 }: {
-  readonly invite: Invite;
+  readonly invite: LinkedInvite;
   readonly onDone: () => void;
 }) => {
   const evolu = useEvolu();
@@ -30,6 +38,7 @@ const JoinFamily = ({
           <Button
             onClick={() => {
               requestToJoin(evolu, invite);
+              deleteUsedInvite(invite);
               onDone();
             }}
           >
@@ -68,7 +77,20 @@ const HowSharingWorks = () => (
 export const FamilyPage = () => {
   const [, navigate] = useLocation();
   const family = useFamily();
-  const [invite, setInvite] = useState(() => parseInviteLink(location.hash));
+  const [invite, setInvite] = useState<LinkedInvite | null>(() => {
+    const oldInvite = parseInviteLink(location.hash);
+    return oldInvite && { ...oldInvite, code: null };
+  });
+  const [isLoadingInvite, setIsLoadingInvite] = useState(hasInviteCode);
+
+  // Has no cleanup: Strict Mode runs it twice, and only the first run finds the code in the URL.
+  useEffect(() => {
+    const code = takeInviteCode();
+    if (code === null) return;
+    void loadInvite(code)
+      .then(setInvite, showError)
+      .finally(() => setIsLoadingInvite(false));
+  }, []);
 
   const closeInvite = (): void => {
     clearLinkSecret();
@@ -76,6 +98,9 @@ export const FamilyPage = () => {
     navigate("/family", { replace: true });
   };
 
+  if (isLoadingInvite) {
+    return <EmptyState title="Opening the invite">This takes only a moment.</EmptyState>;
+  }
   if (invite && family.type === "none") {
     return <JoinFamily invite={invite} onDone={closeInvite} />;
   }

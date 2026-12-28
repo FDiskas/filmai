@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { PAIRING_PATH, PAIRING_TTL_MS, PairingCreated } from "@shared/pairing";
-import { createPairingStore, MAX_PAIRINGS } from "../pairing/pairing-store.ts";
+import {
+  CodeCreated,
+  INVITE_PATH,
+  INVITE_TTL_MS,
+  InvitePayload,
+  PAIRING_PATH,
+  PAIRING_TTL_MS,
+  RecoveryPayload,
+} from "@shared/short-link";
+import { createInviteStore, createPairingStore, MAX_PAIRINGS } from "../secrets/secret-store.ts";
 import { TEST_NOW } from "../testing/fakes.ts";
-import { createPairingHandler } from "./pairing-handler.ts";
+import { createSecretHandler } from "./secret-handler.ts";
 
 const PAYLOAD = {
   type: "filmai-recovery",
@@ -13,7 +21,11 @@ const PAYLOAD = {
 
 const createTestHandler = () => {
   let time = TEST_NOW;
-  const handle = createPairingHandler(createPairingStore(() => time));
+  const { handle } = createSecretHandler(
+    PAIRING_PATH,
+    RecoveryPayload,
+    createPairingStore(() => time),
+  );
   const send = (path: string, init?: RequestInit) =>
     handle(new Request(`http://localhost${path}`, init));
   const post = (body: string) => send(PAIRING_PATH, { method: "POST", body });
@@ -23,7 +35,7 @@ const createTestHandler = () => {
     get: (code: string) => send(`${PAIRING_PATH}/${code}`),
     createCode: async (): Promise<string> => {
       const response = await post(JSON.stringify(PAYLOAD));
-      return PairingCreated.parse(await response.json()).code;
+      return CodeCreated.parse(await response.json()).code;
     },
     wait: (durationMs: number) => {
       time += durationMs;
@@ -85,8 +97,62 @@ describe("pairing", () => {
   test.each([
     ["GET", PAIRING_PATH],
     ["HEAD", `${PAIRING_PATH}/AAAAAA`],
-    ["DELETE", `${PAIRING_PATH}/AAAAAA`],
+    ["DELETE", PAIRING_PATH],
+    ["PUT", `${PAIRING_PATH}/AAAAAA`],
   ])("%s %s is not allowed", async (method, path) => {
     expect((await createTestHandler().send(path, { method })).status).toBe(405);
+  });
+});
+
+describe("invites", () => {
+  const INVITE = { mnemonic: "family words", inviteId: "invite-id" };
+
+  const createInvite = async () => {
+    let time = TEST_NOW;
+    const { handle } = createSecretHandler(
+      INVITE_PATH,
+      InvitePayload,
+      createInviteStore(() => time),
+    );
+    const created = await handle(
+      new Request(`http://localhost${INVITE_PATH}`, {
+        method: "POST",
+        body: JSON.stringify(INVITE),
+      }),
+    );
+    const { code } = CodeCreated.parse(await created.json());
+    return {
+      code,
+      send: (method: string) =>
+        handle(new Request(`http://localhost${INVITE_PATH}/${code}`, { method })),
+      wait: (durationMs: number) => {
+        time += durationMs;
+      },
+    };
+  };
+
+  test("a code is too long to guess", async () => {
+    expect((await createInvite()).code).toMatch(/^[A-HJ-NP-Z2-9]{12}$/);
+  });
+
+  test("a person who is not ready can open the invite again", async () => {
+    const { send } = await createInvite();
+    await send("GET");
+    expect(await (await send("GET")).json()).toEqual(INVITE);
+  });
+
+  test("a used invite is deleted", async () => {
+    const { send } = await createInvite();
+    expect((await send("DELETE")).status).toBe(204);
+    expect((await send("GET")).status).toBe(404);
+  });
+
+  test.each([
+    [INVITE_TTL_MS - 1, 200],
+    [INVITE_TTL_MS, 404],
+  ])("after %d ms an invite gives %d", async (durationMs, status) => {
+    const { send, wait } = await createInvite();
+    wait(durationMs);
+    expect((await send("GET")).status).toBe(status);
   });
 });

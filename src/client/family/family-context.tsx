@@ -3,12 +3,13 @@ import { createContext, type ReactNode, use, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import { createQuery, useEvolu, useOwner, useQuery } from "@/evolu/app";
 import { createFamilyMemberId, FAMILY_ACCESS_ID } from "@/evolu/schema";
-import { useProfile } from "@/profile/profile";
+import { useProfile, useSavedProfileName } from "@/profile/profile";
 import {
   acceptInvite,
   type FamilyConnection,
   forgetFamily,
   mnemonicToSharedOwner,
+  renameMember,
 } from "./family-actions.ts";
 import { type FamilyState, resolveFamilyState } from "./family-state.ts";
 
@@ -105,6 +106,18 @@ const useFamilyTransitions = (family: FamilyContextValue): void => {
   }, [family, name]);
 };
 
+/** The family has its own copy of the name, because members cannot read the personal profile. */
+const useMemberNameSync = (family: FamilyContextValue): void => {
+  const profileName = useSavedProfileName();
+  useEffect(() => {
+    if (family.type !== "active" || profileName === null) return;
+    const { self } = family.workspace;
+    if (self.name !== profileName) {
+      renameMember(family.connection, self.id, profileName);
+    }
+  }, [family, profileName]);
+};
+
 export const FamilyProvider = ({
   children,
 }: {
@@ -112,5 +125,6 @@ export const FamilyProvider = ({
 }) => {
   const family = useFamilyValue();
   useFamilyTransitions(family);
+  useMemberNameSync(family);
   return <FamilyContext value={family}>{children}</FamilyContext>;
 };

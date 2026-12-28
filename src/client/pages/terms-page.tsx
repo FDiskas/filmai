@@ -76,6 +76,11 @@ export const TermsPage = () => (
         share there. Invite only people you trust.
       </p>
       <p>
+        When you create an invite, our server receives the key to the family data. It keeps
+        the key only in memory and deletes it when the person joins, or after 24 hours.
+        Anyone who opens the link before that can read the family data.
+      </p>
+      <p>
         The rights “Can view” and “Can edit” are rules of the app, not a technical lock. A
         person you remove can keep the key to the shared family data.
       </p>

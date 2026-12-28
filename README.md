@@ -33,7 +33,14 @@ The first start imports the catalog. Films appear step by step. All server data 
 
 Marks, profiles, and family data live in the browser in Evolu, and reach other devices end-to-end encrypted through the relay. Recommendations are ranked in the browser, by the genres, lead actors, and decade of the liked films. The server stores no personal data on disk. It receives film ids, search text, and the watch region in requests.
 
-A QR code for a new device is the exception. `POST /api/pairing` receives the recovery phrases and returns a 6-character code. `GET /api/pairing/:code` returns them one time. The server keeps them unencrypted in memory for at most 2 minutes, so run only one instance of `app`.
+Short links are the exception. The server keeps their secrets unencrypted in memory, so run only one instance of `app`. A restart makes all open links invalid.
+
+| Endpoint       | Secret               | Deleted                                    |
+| -------------- | -------------------- | ------------------------------------------ |
+| `/api/pairing` | The recovery phrases | After the first read, or after 2 minutes   |
+| `/api/invites` | The family key       | When the person joins, or after 24 hours   |
+
+`POST` stores a secret and returns a code. `GET /:code` reads it, and `DELETE /:code` deletes it.
 
 ## Deployment with Dokploy
 

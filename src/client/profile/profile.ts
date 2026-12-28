@@ -28,6 +28,12 @@ export const useProfile = (): Profile => {
   };
 };
 
+/** Null until the user sets a name, or while a restored profile still waits for its data. */
+export const useSavedProfileName = (): string | null => {
+  const [row] = useQuery(profileQuery);
+  return row?.name ?? null;
+};
+
 export const useRegion = (): string => useProfile().region;
 
 export const useUpdateProfile = () => {

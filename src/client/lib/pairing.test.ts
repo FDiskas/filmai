@@ -23,7 +23,7 @@ test("an expired or used code tells the user to create a new one", async () => {
 
 test("a server error does not look like an expired code", async () => {
   answerWith(new Response("Internal server error", { status: 500 }));
-  await expect(loadPairing("A7K9M2")).rejects.toThrow("The profile could not be loaded");
+  await expect(loadPairing("A7K9M2")).rejects.toThrow("The link could not be loaded");
 });
 
 test("a valid code gives the recovery data", async () => {
